@@ -22,28 +22,28 @@ ruta <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-
 # Cambiar archivos CSV a parquet
 
 # Busca todos los CSV dentro de data/raw (en todas las subcarpetas)
-csvs <- list.files(file.path(ruta, "data", "raw"), pattern = "\\.csv$",
-                   recursive = TRUE, full.names = TRUE, ignore.case = TRUE)
+# csvs <- list.files(file.path(ruta, "data", "raw"), pattern = "\\.csv$",
+#                   recursive = TRUE, full.names = TRUE, ignore.case = TRUE)
 
-for (f in csvs) {
-  destino <- sub("\\.csv$", ".parquet", f, ignore.case = TRUE)
-  if (file.exists(destino)) next   # no repite lo que ya convirtió
+# for (f in csvs) {
+#  destino <- sub("\\.csv$", ".parquet", f, ignore.case = TRUE)
+#  if (file.exists(destino)) next   # no repite lo que ya convirtió
   
   # Todo se lee como texto para no perder ceros a la izquierda ni cambiar tipos;
   # el script principal convierte a número lo que haga falta
-  datos <- read_delim(f, delim = ";", col_types = cols(.default = col_character()),
-                      progress = FALSE)
-  write_parquet(datos, destino)
-  message("Convertido: ", basename(dirname(f)), " / ", basename(f))
-}
+#  datos <- read_delim(f, delim = ";", col_types = cols(.default = col_character()),
+#                      progress = FALSE)
+#  write_parquet(datos, destino)
+#  message("Convertido: ", basename(dirname(f)), " / ", basename(f))
+#}
 
 # Revisión que se hizo la transformación de manera correcta
-csvs <- list.files(file.path(ruta, "data", "raw"), pattern = "\\.csv$",
-                   recursive = TRUE, full.names = TRUE, ignore.case = TRUE)
-parquets <- sub("\\.csv$", ".parquet", csvs, ignore.case = TRUE)
-all(file.exists(parquets))   # debe dar TRUE
+# csvs <- list.files(file.path(ruta, "data", "raw"), pattern = "\\.csv$",
+#                   recursive = TRUE, full.names = TRUE, ignore.case = TRUE)
+# parquets <- sub("\\.csv$", ".parquet", csvs, ignore.case = TRUE)
+# all(file.exists(parquets))   # debe dar TRUE
 
-file.remove(csvs)
+# file.remove(csvs)
 
 #========================= PEGUE BASE GEIH ===============================#
 #=============================================================================#

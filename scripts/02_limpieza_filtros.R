@@ -1,0 +1,259 @@
+# =============================================================================
+
+# Taller 2 #
+
+# Angel David Ramirez Torres - 202112704
+# Juan Mario Marengo Orozco - 200615120
+# Aldemar Figueroa - 202021091
+
+# Preparación
+
+library(dplyr)         # Manejo de bases
+library(readr)         # Importar bases
+library(tidyr)         # Cambiar formato de las tablas (pivot)
+library(ggplot2)       # Gráficos
+library(openxlsx)      # Exportar tablas a Excel
+library(arrow)
+library(stringr)
+
+# Ruta del taller
+ruta <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-final-Rstudio"
+
+# Importar base
+GEIH <- read_parquet(file.path(ruta, "data", "procesada", "geih_panel_2023_2026_clean.parquet"))
+
+# ==============================================================================
+# 1. PROCESAMIENTO PREVIO (Manejo de NAs, Ponderaciones e Informalidad DANE)
+# ==============================================================================
+
+# Se crea un data.frame procesado intermedio para facilitar ambas agrupaciones
+GEIH_proc <- GEIH %>%
+  mutate(
+    # Variables de diseño y factores de expansión a numérico
+    FEX_C18 = as.numeric(FEX_C18),
+    FEX_C18 = ifelse(is.na(FEX_C18), 0, FEX_C18),
+    PET = as.numeric(PET),
+    PET = ifelse(is.na(PET), 0, PET),
+    FT = as.numeric(FT),
+    FT = ifelse(is.na(FT), 0, FT),
+    
+    # Identificación de la fuerza laboral
+    ocupado = ifelse(OCI == "Ocupado", 1, 0),
+    desocupado = ifelse(grepl("Desocupado", DSI, ignore.case = TRUE), 1, 0),
+    
+    # -------------------------------------------------------------------------
+    # BLOQUE DE INFORMALIDAD (Traducción lógica Stata)
+    # -------------------------------------------------------------------------
+    pos = as.integer(P6430),
+    OFICIO_C8_2D = as.numeric(substr(OFICIO_C8, 1, 2)),
+    ANIOS = as.numeric(PER) - 1,
+    
+    # NAs a Infinito
+    s_OFICIO = ifelse(is.na(OFICIO_C8_2D), Inf, OFICIO_C8_2D),
+    s_P3045S1 = ifelse(is.na(P3045S1), Inf, as.numeric(P3045S1)),
+    s_P3046 = ifelse(is.na(P3046), Inf, as.numeric(P3046)),
+    s_P3069 = ifelse(is.na(P3069), Inf, as.numeric(P3069)),
+    s_P6765 = ifelse(is.na(P6765), Inf, as.numeric(P6765)),
+    s_P3065 = ifelse(is.na(P3065), Inf, as.numeric(P3065)),
+    s_P3066 = ifelse(is.na(P3066), Inf, as.numeric(P3066)),
+    s_P3067 = ifelse(is.na(P3067), Inf, as.numeric(P3067)),
+    s_P3067S1 = ifelse(is.na(P3067S1), Inf, as.numeric(P3067S1)),
+    s_P3067S2 = ifelse(is.na(P3067S2), Inf, as.numeric(P3067S2)),
+    s_P6775 = ifelse(is.na(P6775), Inf, as.numeric(P6775)),
+    s_P3068 = ifelse(is.na(P3068), Inf, as.numeric(P3068)),
+    s_P6100 = ifelse(is.na(P6100), Inf, as.numeric(P6100)),
+    s_P6110 = ifelse(is.na(P6110), Inf, as.numeric(P6110)),
+    s_P6450 = ifelse(is.na(P6450), Inf, as.numeric(P6450)),
+    s_P6920 = ifelse(is.na(P6920), Inf, as.numeric(P6920)),
+    s_P6930 = ifelse(is.na(P6930), Inf, as.numeric(P6930)),
+    s_P6940 = ifelse(is.na(P6940), Inf, as.numeric(P6940)),
+    
+    rama_84_99 = RAMA2D_R4 %in% c("84", "99"),
+    ind = pos %in% c(4, 5),
+    asal = pos %in% c(1, 7),
+    sin_neg = s_P6765 %in% c(1, 2, 3, 4, 5, 6, 8),
+    con_neg = s_P6765 == 7
+  ) %>%
+  mutate(
+    # Algoritmo de sector y formalidad
+    FORMAL = NA_real_,
+    FORMAL = ifelse(pos %in% 6, 0, FORMAL),
+    FORMAL = ifelse(rama_84_99, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 8, 0, FORMAL),
+    
+    FORMAL = ifelse(pos %in% 2, 1, FORMAL),
+    FORMAL = ifelse(asal & s_P3045S1 == 1, 1, FORMAL),
+    FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 1, 1, FORMAL),
+    FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 2, 0, FORMAL),
+    FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 9 & s_P3069 >= 4, 1, FORMAL),
+    FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 9 & s_P3069 <= 3, 0, FORMAL),
+    
+    FORMAL = ifelse(ind & sin_neg & s_P3065 == 1, 1, FORMAL),
+    FORMAL = ifelse(ind & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 1, 1, FORMAL),
+    FORMAL = ifelse(ind & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 2, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_P3069 >= 4, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_P3069 <= 3, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_OFICIO >= 21, 0, FORMAL),
+    
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 1 & s_P3067S2 >= ANIOS, 1, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 1 & s_P3067S2 < ANIOS, 0, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 1, 1, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 3 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 3 & s_OFICIO >= 21, 0, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 2, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_OFICIO >= 21, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_P3069 >= 4, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_P3069 <= 3, 0, FORMAL),
+    
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 == 1, 1, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 == 2, 0, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 3 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 3 & s_OFICIO >= 21, 0, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 %in% c(9, 3), 0, FORMAL),
+    FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 2, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_P3069 >= 4, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_P3069 <= 3, 0, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+    FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_OFICIO >= 21, 0, FORMAL),
+    
+    SALUD = 0,
+    SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6100 %in% c(1, 2) & s_P6110 %in% c(1, 2, 4), 1, SALUD),
+    SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6100 == 9 & s_P6450 == 2, 1, SALUD),
+    SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6110 == 9 & s_P6450 == 2, 1, SALUD),
+    
+    PENSION = 0,
+    PENSION = ifelse(pos %in% c(1, 3, 7) & s_P6920 == 3, 1, PENSION),
+    PENSION = ifelse(pos %in% c(1, 3, 7) & s_P6920 == 1 & s_P6930 %in% c(1, 2, 3) & s_P6940 %in% c(1, 3), 1, PENSION),
+    
+    EI = 0,
+    EI = ifelse(pos %in% 2, 1, EI),
+    EI = ifelse(ind, FORMAL, EI),
+    EI = ifelse(pos %in% c(1, 2, 3, 7) & SALUD == 1 & PENSION == 1, 1, EI),
+    EI = ifelse(ind & rama_84_99, 1, EI),
+    EI = ifelse(ocupado == 1, EI, NA_real_)
+  ) %>%
+  # -------------------------------------------------------------------------
+# Creación de variables continuas y categóricas (Dummies)
+# -------------------------------------------------------------------------
+mutate(
+  # Continuas
+  INGLABO_num = as.numeric(INGLABO),
+  INGLABO_num = ifelse(is.na(INGLABO_num), 0, INGLABO_num),
+  
+  Edad_num = as.numeric(P6040),
+  Edad_num = ifelse(is.na(Edad_num), 0, Edad_num),
+  
+  # Dummies de género
+  # Dummies de género (robustas a etiqueta o código)
+  Es_Hombre = ifelse(as.character(P3271) == "1" | grepl("hombre", as.character(P3271), ignore.case = TRUE), 1, 0),
+  Es_Mujer  = ifelse(as.character(P3271) == "2" | grepl("mujer",  as.character(P3271), ignore.case = TRUE), 1, 0),
+  
+  # Dummies de Educación
+  Educ_Primaria = ifelse(grepl("primaria", P3042, ignore.case = TRUE), 1, 0),
+  Educ_Secundaria = ifelse(grepl("secundaria", P3042, ignore.case = TRUE), 1, 0),
+  Educ_Media = ifelse(grepl("Media", P3042, ignore.case = TRUE), 1, 0),
+  Educ_Universitaria = ifelse(grepl("Universitaria", P3042, ignore.case = TRUE), 1, 0),
+  Educ_Tecnica = ifelse(grepl("Técnica", P3042, ignore.case = TRUE), 1, 0)
+)
+
+# ==============================================================================
+# 2. FUNCIÓN GENERADORA DE BASES AGRUPADAS
+# ==============================================================================
+# Esta función permite agrupar por cualquier conjunto de columnas sin repetir código
+
+crear_base_agrupada <- function(datos, variables_agrupacion) {
+  datos %>%
+    group_by(across(all_of(variables_agrupacion))) %>%
+    summarise(
+      # Sumatorias base ponderadas por el factor de expansión
+      Poblacion_Total   = sum(FEX_C18, na.rm = TRUE),
+      PET_Pond          = sum(PET * FEX_C18, na.rm = TRUE),
+      FT_Pond           = sum(FT * FEX_C18, na.rm = TRUE),
+      Ocupados_Pond     = sum(ocupado * FEX_C18, na.rm = TRUE),
+      Desocupados_Pond  = sum(desocupado * FEX_C18, na.rm = TRUE),
+      
+      Formales_Pond     = sum(ifelse(EI == 1, 1, 0) * FEX_C18, na.rm = TRUE),
+      Informales_Pond   = sum(ifelse(EI == 0, 1, 0) * FEX_C18, na.rm = TRUE),
+      
+      # Medias continuas ponderadas
+      Edad_Media             = sum(Edad_num * FEX_C18, na.rm = TRUE) / Poblacion_Total,
+      # El ingreso se divide EXCLUSIVAMENTE entre los ocupados
+      Ingreso_Medio_Ocupados = sum(INGLABO_num * FEX_C18, na.rm = TRUE) / ifelse(Ocupados_Pond == 0, NA, Ocupados_Pond),
+      
+      # Proporciones ponderadas (como porcentajes)
+      Prop_Hombres           = (sum(Es_Hombre * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      Prop_Mujeres           = (sum(Es_Mujer * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      
+      Prop_Educ_Primaria     = (sum(Educ_Primaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      Prop_Educ_Secundaria   = (sum(Educ_Secundaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      Prop_Educ_Media        = (sum(Educ_Media * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      Prop_Educ_Universitaria= (sum(Educ_Universitaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      Prop_Educ_Tecnica      = (sum(Educ_Tecnica * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      
+      .groups = "drop"
+    ) %>%
+    mutate(
+      # Cálculos de las Tasas Laborales definitivas
+      `TGP (%)`            = (FT_Pond / PET_Pond) * 100,
+      `Tasa Empleo (%)`    = (Ocupados_Pond / PET_Pond) * 100,
+      `Tasa Desempleo (%)` = (Desocupados_Pond / FT_Pond) * 100,
+      
+      `Tasa Formalidad (%)`   = (Formales_Pond / Ocupados_Pond) * 100,
+      `Tasa Informalidad (%)` = (Informales_Pond / Ocupados_Pond) * 100
+    ) %>%
+    # Organizar el Dataframe final, desechando las sumas base intermedias
+    select(
+      all_of(variables_agrupacion),
+      `TGP (%)`, `Tasa Empleo (%)`, `Tasa Desempleo (%)`, `Tasa Formalidad (%)`, `Tasa Informalidad (%)`,
+      Edad_Media, Ingreso_Medio_Ocupados,
+      Prop_Hombres, Prop_Mujeres,
+      Prop_Educ_Primaria, Prop_Educ_Secundaria, Prop_Educ_Media, Prop_Educ_Universitaria, Prop_Educ_Tecnica
+    )
+}
+
+# ==============================================================================
+# 3. CREACIÓN DE LAS BASES FINALES
+# ==============================================================================
+
+# BASE 1: Tasas y características agrupadas por DEPARTAMENTO, Año y Mes
+Base_Departamentos <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("DPTO", "PER", "MES"))
+
+
+
+# Ruta de destino para las bases procesadas
+ruta_destino <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-final-Rstudio/data/procesada/"
+
+# 2. Exportar la base a nivel de Departamentos
+
+write.csv(Base_Departamentos,
+          file = paste0(ruta_destino, "Base_Departamentos_GEIH.csv"),
+          row.names = FALSE,
+          fileEncoding = "UTF-8")
+
+
+
+
+
+
+#===============================================================================
+
+# 1. Crear la base a nivel nacional (agrupando solo por Año y Mes)
+# Base_Nacional <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("PER", "MES"))
+
+# 2. Seleccionar solo las tasas clave para facilitar la comparación con DANE
+# Tabla_Validacion_DANE <- Base_Nacional %>%
+#  select(
+#    Año = PER,
+#    Mes = MES,
+#    `TGP (%)`, 
+#    `Tasa Empleo (%)`, 
+#    `Tasa Desempleo (%)`, 
+#    `Tasa Formalidad (%)`, 
+#    `Tasa Informalidad (%)`
+#  ) %>%
+#  arrange(Año, Mes) # Ordenar cronológicamente
+
+# 3. Imprimir la tabla en la consola para visualización rápida
+# print(Tabla_Validacion_DANE, n = Inf)
