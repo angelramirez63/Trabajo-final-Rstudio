@@ -8,7 +8,7 @@ Repositorio del trabajo final del taller de Rstudio
 ├── 📂 data
 │   ├── 📂 raw                    <- Microdatos originales por año y mes
 │   │   ├── 📂 2022
-│   │   │   ├── 📂 01_Enero       <- Ej: Características_Generales, Ocupados, Desocupados, Inactivos
+│   │   │   ├── 📂 enero       <- Ej: Características_Generales, Ocupados, Desocupados, Inactivos
 │   │   │   └── 📂 ... (hasta 12_Diciembre)
 │   │   ├── 📂 2023               <- 12 carpetas mensuales
 │   │   ├── 📂 2024               <- 12 carpetas mensuales
@@ -16,8 +16,8 @@ Repositorio del trabajo final del taller de Rstudio
 │   │   └── 📂 2026
 │   │       ├── 📂 01_Enero
 │   │       └── 📂 ... (hasta 08_Agosto)
-│   └── 📂 processed              <- Base final apilada y lista para econometría
-│       └── 📄 geih_panel_2022_2026_clean.csv 
+│   └── 📂 procesada              <- Base final apilada e intermedias
+│       └── 📄 geih_panel_2022_2026_clean.parquet 
 ├── 📂 scripts                    <- Scripts de R modulares
 │   ├── 📄 01_importar_y_apilar.R <- Loops o map_dfr para iterar sobre 56 carpetas
 │   ├── 📄 02_limpieza_filtros.R  <- Filtro PET, imputaciones y construcción de variables
