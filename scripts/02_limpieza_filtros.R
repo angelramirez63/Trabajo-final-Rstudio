@@ -1,21 +1,16 @@
 # =============================================================================
 
-# Taller 2 #
+# Trabajo final - Limpieza, informalidad y bases agregadas de la GEIH #
 
-# Angel David Ramirez Torres - 202112704
-# Juan Mario Marengo Orozco - 200615120
-# Aldemar Figueroa - 202021091
+# Lee el panel apilado del script 01, construye ocupación, desocupación e
+# informalidad (criterio DANE) y agrega con el factor de expansión por
+# departamento, año y mes.
 
 # Preparación
 
 library(dplyr)         # Manejo de bases
-library(readr)         # Importar bases
-library(tidyr)         # Cambiar formato de las tablas (pivot)
-library(ggplot2)       # Gráficos
-library(openxlsx)      # Exportar tablas a Excel
-library(arrow)
+library(arrow)         # Leer parquet
 library(here)          # Rutas relativas a la raíz del repositorio
-library(stringr)
 
 # Ruta del taller
 ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
@@ -47,7 +42,7 @@ GEIH_proc <- GEIH %>%
     # -------------------------------------------------------------------------
     pos = as.integer(P6430),
     OFICIO_C8_2D = as.numeric(substr(OFICIO_C8, 1, 2)),
-    ANIOS = as.numeric(PER) - 1,
+    ANIOS = ANIO - 1,
     
     # NAs a Infinito
     s_OFICIO = ifelse(is.na(OFICIO_C8_2D), Inf, OFICIO_C8_2D),
@@ -143,10 +138,8 @@ mutate(
   INGLABO_num = as.numeric(INGLABO),
   INGLABO_num = ifelse(is.na(INGLABO_num), 0, INGLABO_num),
   
-  Edad_num = as.numeric(P6040),
-  Edad_num = ifelse(is.na(Edad_num), 0, Edad_num),
+  Edad_num = as.numeric(P6040),   # 0 es una edad válida (menores de 1 año); los NA se excluyen del promedio
   
-  # Dummies de género
   # Dummies de género (robustas a etiqueta o código)
   Es_Hombre = ifelse(as.character(P3271) == "1" | grepl("hombre", as.character(P3271), ignore.case = TRUE), 1, 0),
   Es_Mujer  = ifelse(as.character(P3271) == "2" | grepl("mujer",  as.character(P3271), ignore.case = TRUE), 1, 0),
@@ -179,9 +172,13 @@ crear_base_agrupada <- function(datos, variables_agrupacion) {
       Informales_Pond   = sum(ifelse(EI == 0, 1, 0) * FEX_C18, na.rm = TRUE),
       
       # Medias continuas ponderadas
-      Edad_Media             = sum(Edad_num * FEX_C18, na.rm = TRUE) / Poblacion_Total,
-      # El ingreso se divide EXCLUSIVAMENTE entre los ocupados
-      Ingreso_Medio_Ocupados = sum(INGLABO_num * FEX_C18, na.rm = TRUE) / ifelse(Ocupados_Pond == 0, NA, Ocupados_Pond),
+      Edad_Media             = sum(Edad_num * FEX_C18, na.rm = TRUE) / sum(FEX_C18[!is.na(Edad_num)]),
+      # Ingreso medio de los ocupados con ingreso laboral positivo: se excluyen
+      # los NA y los ceros de INGLABO (familiares sin remuneración y
+      # no respuesta), que de otro modo bajan la media. Está en pesos corrientes
+      Ingreso_Medio_Ocupados = sum(INGLABO_num * FEX_C18 * (ocupado == 1 & INGLABO_num > 0), na.rm = TRUE) /
+        ifelse(sum(FEX_C18 * (ocupado == 1 & INGLABO_num > 0), na.rm = TRUE) == 0, NA,
+               sum(FEX_C18 * (ocupado == 1 & INGLABO_num > 0), na.rm = TRUE)),
       
       # Proporciones ponderadas (como porcentajes)
       Prop_Hombres           = (sum(Es_Hombre * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
@@ -219,42 +216,52 @@ crear_base_agrupada <- function(datos, variables_agrupacion) {
 # ==============================================================================
 
 # BASE 1: Tasas y características agrupadas por DEPARTAMENTO, Año y Mes
-Base_Departamentos <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("DPTO", "PER", "MES"))
+Base_Departamentos <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("DPTO", "ANIO", "MES"))
+
+# BASE 2: Tasas y características agrupadas por ÁREA (ciudad o área metropolitana),
+# Año y Mes. AREA solo existe para las capitales y sus áreas metropolitanas
+# (es NA en el resto de cada departamento, ~29 % de las filas); esas filas se
+# excluyen. Es la unidad para el índice de Kaitz por ciudad
+Base_Areas <- crear_base_agrupada(filter(GEIH_proc, !is.na(AREA)),
+                                  variables_agrupacion = c("AREA", "ANIO", "MES"))
 
 
 
 # Ruta de destino para las bases procesadas
 ruta_destino <- file.path(ruta, "data", "procesada")
 
-# 2. Exportar la base a nivel de Departamentos
+# 2. Exportar las bases a nivel de Departamentos y de Áreas
 
 write.csv(Base_Departamentos,
           file = file.path(ruta_destino, "Base_Departamentos_GEIH.csv"),
           row.names = FALSE,
           fileEncoding = "UTF-8")
 
+write.csv(Base_Areas,
+          file = file.path(ruta_destino, "Base_Areas_GEIH.csv"),
+          row.names = FALSE,
+          fileEncoding = "UTF-8")
 
+# ==============================================================================
+# 4. VALIDACIÓN CONTRA LAS CIFRAS OFICIALES DEL DANE
+# ==============================================================================
 
+# Serie nacional mensual (agrupando solo por año y mes) para compararla con los
+# boletines de la GEIH. Referencias del DANE: promedio 2025 con desocupación de
+# 8,9 %, TGP de 64,3 % y tasa de ocupación de 58,6 %; desocupación promedio de
+# 11,2 % en 2022 y de 10,2 % en 2023
+Base_Nacional <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("ANIO", "MES"))
 
+Tabla_Validacion_DANE <- Base_Nacional %>%
+  select(
+    Año = ANIO,
+    Mes = MES,
+    `TGP (%)`,
+    `Tasa Empleo (%)`,
+    `Tasa Desempleo (%)`,
+    `Tasa Formalidad (%)`,
+    `Tasa Informalidad (%)`
+  ) %>%
+  arrange(Año, Mes)
 
-
-#===============================================================================
-
-# 1. Crear la base a nivel nacional (agrupando solo por Año y Mes)
-# Base_Nacional <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("PER", "MES"))
-
-# 2. Seleccionar solo las tasas clave para facilitar la comparación con DANE
-# Tabla_Validacion_DANE <- Base_Nacional %>%
-#  select(
-#    Año = PER,
-#    Mes = MES,
-#    `TGP (%)`, 
-#    `Tasa Empleo (%)`, 
-#    `Tasa Desempleo (%)`, 
-#    `Tasa Formalidad (%)`, 
-#    `Tasa Informalidad (%)`
-#  ) %>%
-#  arrange(Año, Mes) # Ordenar cronológicamente
-
-# 3. Imprimir la tabla en la consola para visualización rápida
-# print(Tabla_Validacion_DANE, n = Inf)
+print(Tabla_Validacion_DANE, n = Inf)
