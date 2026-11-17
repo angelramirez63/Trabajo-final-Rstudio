@@ -1,20 +1,22 @@
-# 💻 Código Fuente en R (`/src`)
+# Scripts de R (`/scripts`)
 
-Esta carpeta contiene los scripts modulares para el procesamiento, limpieza y análisis de los microdatos de la GEIH (2022-2026).
+Scripts del procesamiento y análisis de la GEIH (2023 a agosto de 2026). Se ejecutan en orden numérico.
 
-## Dependencias
-Para ejecutar estos scripts, asegúrate de tener instalados los siguientes paquetes en R:
-`tidyverse`, `haven`, `janitor`, `labelled`
+## Paquetes
 
-## Orden de Ejecución
+`dplyr`, `readr`, `tidyr`, `ggplot2`, `openxlsx`, `arrow`, `stringr`, `scales`
 
-El procesamiento está diseñado de forma secuencial. Debes correr los scripts en el siguiente orden:
+Para los pasos pendientes se prevén `srvyr` (estimaciones ponderadas) y `fixest` (diferencias en diferencias).
 
-1.  **`01_importar_y_apilar.R`**: Lee los archivos `.csv` o `.dta` de la carpeta `data/raw/`, extrae solo las columnas de interés (para no saturar la memoria RAM) y une los módulos usando las llaves `Directorio`, `Secuencia_p` y `Orden`. Apila los 56 meses.
-2.  **`02_limpieza_filtros.R`**: Toma la base unida y aplica los filtros poblacionales (Población en Edad de Trabajar - PET). Realiza la imputación o limpieza de valores atípicos (NAs) en horas e ingresos. Construye la variable dicotómica de formalidad.
-3.  **`03_deflactacion.R`**: Lee el archivo de IPC de `data/aux/` y transforma los ingresos laborales nominales a ingresos reales (pesos constantes) para hacerlos comparables entre 2022 y 2026.
-4.  **`04_modelos_mco_graficos.R`**: Contiene la regresión lineal por Mínimos Cuadrados Ordinarios (MCO) y el código de `ggplot2` para generar las estadísticas descriptivas y los gráficos.
+## Orden de ejecución
 
-## Notas para los Programadores
-*   Usen siempre **rutas relativas** (ej. `"../data/processed/"`) asumiendo que el directorio de trabajo (Working Directory) es la raíz del repositorio o que están usando un RProject.
-*   Comenten el código explicando *qué* hace cada bloque importante para facilitar la revisión del equipo.
+1. **`01_importar_y_apilar.R`**: lee los parquet de `data/raw/<año>/<mes>/`, conserva solo las variables de interés de cada módulo (Características generales, Fuerza de trabajo, Ocupados y No ocupados), los une por la llave `DIRECTORIO`, `SECUENCIA_P` y `ORDEN` y apila todos los meses. Guarda `data/procesada/geih_panel_2023_2026_clean.parquet`. Incluye, comentado, el código que convirtió los CSV originales a parquet.
+2. **`02_limpieza_filtros.R`**: lee el panel, construye ocupación, desocupación y la informalidad según el criterio del DANE (posición ocupacional, tamaño de la empresa, registro, seguridad social), y agrega con el factor de expansión `FEX_C18` por departamento, año y mes. Guarda `data/procesada/Base_Departamentos_GEIH.csv` e imprime la serie nacional para compararla con el DANE.
+3. *(`03_deflactacion.R`, pendiente)*: pasar los ingresos nominales a pesos constantes con el IPC de `data/externos/`.
+4. **`04_graficos_descriptivos.R`**: genera las 5 figuras de la primera entrega en `outputs/figuras/` y `outputs/tablas/estadisticas_descriptivas.csv`. Usa una informalidad aproximada (no cotiza a pensión, `P6920`), distinta de la medida del DANE del script 02. Toma la raíz con `getwd()`.
+5. *(modelos, pendiente)*: índice de Kaitz por ciudad y diferencias en diferencias.
+
+## Notas
+
+- Los scripts 01 y 02 tienen una ruta absoluta (`ruta`, `ruta_destino`) a la carpeta de un integrante; hay que cambiarla antes de ejecutarlos en otro equipo. El script 04 usa rutas relativas con `getwd()`, así que debe correrse desde la raíz del repositorio.
+- Comentar el código explicando qué hace cada bloque importante.

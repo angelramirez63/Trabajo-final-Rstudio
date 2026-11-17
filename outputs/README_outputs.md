@@ -1,18 +1,33 @@
-# 📊 Visualizaciones y Gráficos (`/img`)
+# Figuras y tablas (`/outputs`)
 
-Esta carpeta es el repositorio central para todas las imágenes, gráficos y diagramas generados por los scripts de R (particularmente `04_modelos_mco_graficos.R`).
+Resultados generados por `scripts/04_graficos_descriptivos.R`. Se citan en los documentos de `/docs`.
 
-## Requisitos de la Rúbrica (¡Muy Importante!)
-Según los criterios de evaluación de la primera entrega, **todos los gráficos guardados aquí deben ser completamente autocontenidos**. Antes de guardar una imagen, verifica que cumpla con:
+## Contenido
 
-*   [ ] **Título claro:** Que explique qué se está mostrando (ej. "Evolución de la Tasa de Ocupación Formal (2022-2026)").
-*   [ ] **Ejes correctamente rotulados:** Nada de variables como `ing_lab_mensual_deflac`, usa nombres legibles como "Ingreso Laboral Real (Pesos)".
-*   [ ] **Unidades explícitas:** Indicar si son porcentajes, miles de pesos, millones de personas, etc.
-*   [ ] **Leyendas:** Si hay colores diferenciando sector formal e informal, la leyenda debe ser clara.
-*   [ ] **Fuente:** Siempre incluir "Fuente: Elaboración propia con datos de la GEIH (DANE)".
+**`figuras/`** (`.png`, 300 dpi)
 
-## Formato y Nomenclatura
-*   Guardar preferiblemente en formato `.png` con buena resolución (ej. `dpi = 300` en `ggsave()`).
-*   Usar nombres descriptivos sin espacios (ej: `densidad_ingresos_2026.png`, **no** `grafico 1 final final.png`).
+| Archivo | Descripción |
+| --- | --- |
+| `01_histograma_ingreso_minimos.png` | Distribución del ingreso laboral en múltiplos del mínimo, 2025 vs. 2026 |
+| `02_histograma_bins_anchos.png` | Lo mismo con barras más anchas |
+| `03_boxplot_ingreso_anios.png` | Box plot del ingreso en mínimos por año, 2023-2026 |
+| `04_tasa_informalidad.png` | Tasa de informalidad mensual, 2023-2026 |
+| `05_ingreso_formal_informal.png` | Ingreso laboral promedio de formales e informales, 2023-2026 |
 
-Estas imágenes serán llamadas directamente desde el documento Markdown en la carpeta `/docs`.
+**`tablas/`**
+
+- `estadisticas_descriptivas.csv`: indicadores de la Tabla 1 de la primera entrega (enero-agosto de 2025 y 2026).
+
+## Requisitos de la rúbrica
+
+Toda figura y tabla debe ser autocontenida:
+
+- [ ] Título claro que diga qué se muestra.
+- [ ] Ejes con nombres legibles (no nombres de variables como `INGLABO`).
+- [ ] Unidades explícitas (porcentaje, pesos, millones de personas, múltiplos del mínimo).
+- [ ] Leyenda clara cuando hay colores o series.
+- [ ] Fuente: "Fuente: Elaboración propia con datos de la GEIH (DANE)".
+
+## Nomenclatura
+
+Prefijo numérico y nombre descriptivo sin espacios (`04_tasa_informalidad.png`). Guardar con `ggsave(..., dpi = 300)`.

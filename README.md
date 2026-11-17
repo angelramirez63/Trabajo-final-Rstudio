@@ -1,33 +1,48 @@
-# Trabajo-final-Rstudio
-Repositorio del trabajo final del taller de Rstudio
+# Trabajo final – Taller de programación aplicada a R
+
+Repositorio del trabajo final del taller de R (Universidad de los Andes).
+
+**Pregunta de investigación:** ¿qué efecto tuvo el aumento de 23 % del salario mínimo de 2026 (de $1.423.500 a $1.750.905) sobre el empleo formal, la informalidad y el ingreso laboral en Colombia, y cómo varió ese efecto según el peso del mínimo en el mercado laboral de cada ciudad (índice de Kaitz)?
+
+**Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2023 a agosto de 2026, más el IPC del DANE para deflactar.
+
+## Estructura del repositorio
 
 ```text
-📂 Repositorio_GEIH_SMLV
-├── 📄 README.md                  <- Organización, roles y descripción del repositorio
-├── 📄 .gitignore                 <- Ignorar estricatamente las carpetas /data/raw/ y /data/processed/
-├── 📂 data
-│   ├── 📂 raw                    <- Microdatos originales por año y mes
-│   │   ├── 📂 2022
-│   │   │   ├── 📂 enero       <- Ej: Características_Generales, Ocupados, Desocupados, Inactivos
-│   │   │   └── 📂 ... (hasta 12_Diciembre)
-│   │   ├── 📂 2023               <- 12 carpetas mensuales
-│   │   ├── 📂 2024               <- 12 carpetas mensuales
-│   │   ├── 📂 2025               <- 12 carpetas mensuales
-│   │   └── 📂 2026
-│   │       ├── 📂 01_Enero
-│   │       └── 📂 ... (hasta 08_Agosto)
-│   └── 📂 procesada              <- Base final apilada e intermedias
-│       └── 📄 geih_panel_2022_2026_clean.parquet 
-├── 📂 scripts                    <- Scripts de R modulares
-│   ├── 📄 01_importar_y_apilar.R <- Loops o map_dfr para iterar sobre 56 carpetas
-│   ├── 📄 02_limpieza_filtros.R  <- Filtro PET, imputaciones y construcción de variables
-│   ├── 📄 03_deflactacion.R      <- Transformación de ingresos nominales a reales (pesos constantes)
-│   └── 📄 04_modelos_mco.R       <- Estimaciones de OLS, pruebas de heterocedasticidad y gráficos
-|
-├── 📂 outputs                    <- Exportación de gráficos y tablas autocontenidas
-│       ├── 📂 figuras
-│       └── 📂 tablas
-└── 📂 docs                       
-    ├── 📄 Propuesta_Trabajo_Final.md 
-    └── 📄 Propuesta_Trabajo_Final.pdf <- Entregable para Bloque Neón (Máx. 3 páginas)
+Trabajo-final-Rstudio
+├── README.md
+├── .gitignore
+├── data
+│   ├── raw                  <- Microdatos GEIH en parquet: raw/<año>/<mes>/<módulo>.parquet
+│   │                           (2022 a agosto de 2026; 4 módulos por mes)
+│   ├── externos             <- Fuentes complementarias (IPC del DANE, sep. 2026)
+│   └── procesada            <- Bases construidas por los scripts
+│       ├── geih_panel_2023_2026_clean.parquet  <- Panel apilado persona-mes (salida del script 01)
+│       └── Base_Departamentos_GEIH.csv         <- Indicadores por departamento, año y mes (script 02)
+├── scripts                  <- Scripts de R, se ejecutan en orden numérico
+│   ├── 01_importar_y_apilar.R
+│   ├── 02_limpieza_filtros.R
+│   └── 04_graficos_descriptivos.R
+├── outputs
+│   ├── figuras              <- Gráficos .png (01 a 05)
+│   └── tablas               <- Tablas .csv
+└── docs                     <- Entregas, enunciado y rúbricas
 ```
+
+## Estado del trabajo
+
+| Componente | Estado |
+| --- | --- |
+| Importación y apilamiento (script 01) | Listo |
+| Limpieza e informalidad por departamento (script 02) | Listo |
+| Deflactación con IPC (script 03) | Pendiente |
+| Gráficos y estadísticas descriptivas (script 04) | Listo (primera entrega) |
+| Índice de Kaitz y diferencias en diferencias | Pendiente |
+| Shiny App | Pendiente |
+| Documento final (máx. 5 páginas) y presentación (20 min) | Pendiente |
+
+## Cómo reproducir
+
+1. Abrir la carpeta como proyecto de RStudio (o hacer `setwd()` a la raíz del repositorio).
+2. Tener los datos en `data/raw/` con la estructura descrita arriba.
+3. Ejecutar los scripts de `scripts/` en orden numérico (ver `scripts/README_scripts.md`).
