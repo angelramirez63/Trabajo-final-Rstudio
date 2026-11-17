@@ -24,7 +24,8 @@ Trabajo-final-Rstudio
 ├── scripts                  <- Scripts de R, se ejecutan en orden numérico
 │   ├── 01_importar_y_apilar.R
 │   ├── 02_limpieza_filtros.R
-│   └── 04_graficos_descriptivos.R
+│   ├── 04_graficos_descriptivos.R
+│   └── 05_cifras_presentacion.R
 ├── outputs
 │   ├── figuras              <- Gráficos .png (01 a 05)
 │   └── tablas               <- Tablas .csv

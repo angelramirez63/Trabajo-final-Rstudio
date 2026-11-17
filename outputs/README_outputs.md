@@ -17,6 +17,7 @@ Resultados generados por `scripts/04_graficos_descriptivos.R`. Se citan en los d
 **`tablas/`**
 
 - `estadisticas_descriptivas.csv`: indicadores de la Tabla 1 de la primera entrega (enero-agosto de 2025 y 2026).
+- `tabla1_presentacion.csv`, `serie_informalidad_ene_ago.csv`, `cambio_ingreso_figura10.csv` y `cifras_datos.csv`: cifras de la presentación y del guion (script 05), con la informalidad del DANE.
 
 ## Requisitos de la rúbrica
 
