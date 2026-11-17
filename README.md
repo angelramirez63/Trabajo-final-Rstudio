@@ -19,7 +19,8 @@ Trabajo-final-Rstudio
 │   └── procesada            <- Bases construidas por los scripts
 │       ├── geih_panel_2022_2026_clean.parquet  <- Panel apilado persona-mes (salida del script 01)
 │       ├── Base_Departamentos_GEIH.csv         <- Indicadores por departamento, año y mes (script 02)
-│       └── Base_Areas_GEIH.csv                 <- Indicadores por ciudad/área metropolitana (AREA), año y mes (script 02)
+│       ├── Base_Areas_GEIH.csv                 <- Indicadores por ciudad/área metropolitana (AREA), año y mes (script 02)
+│       └── geih_informalidad_2022_2026.parquet <- Clasificación formal/informal (DANE) por persona y mes (script 02)
 ├── scripts                  <- Scripts de R, se ejecutan en orden numérico
 │   ├── 01_importar_y_apilar.R
 │   ├── 02_limpieza_filtros.R
