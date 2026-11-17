@@ -65,20 +65,26 @@ guardar <- function(grafico, nombre, ancho = 8, alto = 5) {
 
 GEIH <- read_parquet(
   file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"),
-  col_select = c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "FEX_C18", "OCI",
-                 "INGLABO", "P6920")) |>
+  col_select = c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "ORDEN", "FEX_C18",
+                 "OCI", "INGLABO")) |>
   filter(ANIO >= 2023)   # El panel trae desde 2022; los gráficos usan 2023-2026
 
-# Ocupados de 2023 a 2026.
-# Informalidad: aproximación por seguridad social. Es informal quien no cotiza
-# a pensión (P6920 = 1 cotiza, 3 ya pensionado). No es la medida oficial del
-# DANE (que usa registro y tamaño de la empresa); se puede cambiar cuando
-# esté el script 02 de limpieza
+# Informalidad: definición oficial del DANE (GEIH Marco 2018, CIET 17), construida
+# en el script 02 (variable EI: 1 formal, 0 informal) y guardada por persona y
+# mes en geih_informalidad_2022_2026.parquet. Se une con la llave de la persona
+EI <- read_parquet(file.path(ruta, "data", "procesada", "geih_informalidad_2022_2026.parquet"))
+
+GEIH <- GEIH |>
+  left_join(EI, by = c("DIRECTORIO", "SECUENCIA_P", "ORDEN", "ANIO", "MES"),
+            relationship = "one-to-one")
+rm(EI)
+
+# Ocupados de 2023 a 2026
 ocupados <- GEIH |>
   filter(OCI %in% "Ocupado") |>
   mutate(anio       = factor(ANIO),
          fecha      = as.Date(paste(ANIO, MES, 1, sep = "-")),
-         informal   = !(P6920 %in% c(1, 3)),
+         informal   = EI == 0,                   # informal según el DANE
          smmlv_anio = smmlv[as.character(ANIO)],
          n_minimos  = INGLABO / smmlv_anio)      # en mínimos del propio año
 
@@ -198,7 +204,7 @@ g4 <- ggplot(serie, aes(x = fecha, y = tasa_inf)) +
   labs(title = "Evolución de la tasa de informalidad laboral",
        subtitle = "Ocupados informales como porcentaje del total de ocupados, enero 2023 - agosto 2026",
        x = NULL, y = "Informales (% del total de ocupados)",
-       caption = paste(fuente, "Informal: ocupado que no cotiza a pensión.")) +
+       caption = paste(fuente, "Informalidad según la definición del DANE (GEIH Marco 2018).")) +
   tema
 
 guardar(g4, "04_tasa_informalidad.png")
@@ -295,7 +301,7 @@ g5 <- ggplot(datos_g5, aes(x = fecha, y = valor, color = tipo, linetype = tipo))
   labs(title = "Ingreso laboral de formales e informales frente al costo de la canasta básica",
        subtitle = "Mensual, enero 2023 - agosto 2026, millones de pesos corrientes. Líneas punteadas verticales: alza del mínimo cada enero",
        x = NULL, y = "Millones de pesos corrientes al mes", color = NULL, linetype = NULL,
-       caption = paste0(fuente, " Informal: ocupado que no cotiza a pensión.\n",
+       caption = paste0(fuente, " Informalidad según la definición del DANE (GEIH Marco 2018).\n",
                         "Canasta básica: línea de pobreza monetaria nacional del DANE (2023-2025) por personas por hogar en la GEIH\n(",
                         paste(names(tamano_hogar), number(tamano_hogar, accuracy = 0.01, decimal.mark = ","),
                               sep = ": ", collapse = "; "), ").\n",
