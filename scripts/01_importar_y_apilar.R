@@ -14,9 +14,10 @@ library(tidyr)         # Cambiar formato de las tablas (pivot)
 library(ggplot2)       # Gráficos
 library(openxlsx)      # Exportar tablas a Excel
 library(arrow)
+library(here)          # Rutas relativas a la raíz del repositorio
 
 # Ruta del taller
-ruta <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-final-Rstudio"
+ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
 
 
 # Cambiar archivos CSV a parquet

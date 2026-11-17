@@ -14,10 +14,11 @@ library(tidyr)         # Cambiar formato de las tablas (pivot)
 library(ggplot2)       # Gráficos
 library(openxlsx)      # Exportar tablas a Excel
 library(arrow)
+library(here)          # Rutas relativas a la raíz del repositorio
 library(stringr)
 
 # Ruta del taller
-ruta <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-final-Rstudio"
+ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
 
 # Importar base
 GEIH <- read_parquet(file.path(ruta, "data", "procesada", "geih_panel_2023_2026_clean.parquet"))
@@ -223,12 +224,12 @@ Base_Departamentos <- crear_base_agrupada(GEIH_proc, variables_agrupacion = c("D
 
 
 # Ruta de destino para las bases procesadas
-ruta_destino <- "C:/Users/Adram/OneDrive - Universidad de los Andes/1maestria/R/Trabajo-final-Rstudio/data/procesada/"
+ruta_destino <- file.path(ruta, "data", "procesada")
 
 # 2. Exportar la base a nivel de Departamentos
 
 write.csv(Base_Departamentos,
-          file = paste0(ruta_destino, "Base_Departamentos_GEIH.csv"),
+          file = file.path(ruta_destino, "Base_Departamentos_GEIH.csv"),
           row.names = FALSE,
           fileEncoding = "UTF-8")
 

@@ -19,9 +19,10 @@ library(dplyr)         # Manejo de bases
 library(ggplot2)       # Gráficos
 library(scales)        # Formato de ejes (porcentajes, miles)
 library(arrow)         # Leer parquet
+library(here)          # Rutas relativas a la raíz del repositorio
 
 # Ruta del trabajo: la raíz del repositorio (abran el RProject o hagan setwd)
-ruta <- getwd()
+ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
 
 dir.create(file.path(ruta, "outputs", "figuras"), recursive = TRUE, showWarnings = FALSE)
 dir.create(file.path(ruta, "outputs", "tablas"), recursive = TRUE, showWarnings = FALSE)

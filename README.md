@@ -43,6 +43,6 @@ Trabajo-final-Rstudio
 
 ## Cómo reproducir
 
-1. Abrir la carpeta como proyecto de RStudio (o hacer `setwd()` a la raíz del repositorio).
+1. Clonar el repositorio (la carpeta `.git` permite a `here` ubicar la raíz).
 2. Tener los datos en `data/raw/` con la estructura descrita arriba.
 3. Ejecutar los scripts de `scripts/` en orden numérico (ver `scripts/README_scripts.md`).
