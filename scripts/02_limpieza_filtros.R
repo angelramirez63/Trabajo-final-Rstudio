@@ -38,7 +38,10 @@ GEIH_proc <- GEIH %>%
     desocupado = ifelse(grepl("Desocupado", DSI, ignore.case = TRUE), 1, 0),
     
     # -------------------------------------------------------------------------
-    # BLOQUE DE INFORMALIDAD (Traducción lógica Stata)
+    # BLOQUE DE INFORMALIDAD (traducción a R del código en Stata del DANE,
+    # guardado en docs/codigo_informalidad_stata.xlsx). EI = 1 formal, EI = 0 informal.
+    # Los NA de las variables del algoritmo se pasan a Inf (s_*) porque en Stata
+    # un valor perdido es mayor que cualquier número
     # -------------------------------------------------------------------------
     pos = as.integer(P6430),
     OFICIO_C8_2D = as.numeric(substr(OFICIO_C8, 1, 2)),
@@ -127,7 +130,7 @@ GEIH_proc <- GEIH %>%
     EI = ifelse(pos %in% 2, 1, EI),
     EI = ifelse(ind, FORMAL, EI),
     EI = ifelse(pos %in% c(1, 2, 3, 7) & SALUD == 1 & PENSION == 1, 1, EI),
-    EI = ifelse(ind & rama_84_99, 1, EI),
+    EI = ifelse(pos %in% c(1, 2, 3, 4, 5, 7) & rama_84_99, 1, EI),   # ramas 84 y 99: formales en todas las posiciones
     EI = ifelse(ocupado == 1, EI, NA_real_)
   ) %>%
   # -------------------------------------------------------------------------
@@ -253,6 +256,13 @@ write.csv(Base_Areas,
           file = file.path(ruta_destino, "Base_Areas_GEIH.csv"),
           row.names = FALSE,
           fileEncoding = "UTF-8")
+
+# 3. Exportar la clasificación de formalidad por persona-mes (EI), para que otros
+# scripts (por ejemplo el 04 de gráficos) usen la definición del DANE sin
+# repetir el algoritmo. Llave: DIRECTORIO, SECUENCIA_P, ORDEN, ANIO y MES
+GEIH_proc %>%
+  select(DIRECTORIO, SECUENCIA_P, ORDEN, ANIO, MES, EI) %>%
+  write_parquet(file.path(ruta_destino, "geih_informalidad_2022_2026.parquet"))
 
 # ==============================================================================
 # 4. VALIDACIÓN CONTRA LAS CIFRAS OFICIALES DEL DANE
