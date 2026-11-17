@@ -327,3 +327,6 @@ print(estadisticas)
 
 write.csv(estadisticas, file.path(ruta, "outputs", "tablas", "estadisticas_descriptivas.csv"),
           row.names = FALSE)
+
+#===============================================================================
+
