@@ -21,7 +21,7 @@ library(stringr)
 ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
 
 # Importar base
-GEIH <- read_parquet(file.path(ruta, "data", "procesada", "geih_panel_2023_2026_clean.parquet"))
+GEIH <- read_parquet(file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"))
 
 # ==============================================================================
 # 1. PROCESAMIENTO PREVIO (Manejo de NAs, Ponderaciones e Informalidad DANE)

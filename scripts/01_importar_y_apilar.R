@@ -57,7 +57,7 @@ ruta <- here()   # Raíz del repositorio (here la detecta con la carpeta .git)
 meses <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
            "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
-anios <- c(2023, 2024, 2025, 2026)
+anios <- c(2022, 2023, 2024, 2025, 2026)
 
 # Llave de personas: DIRECTORIO (vivienda), SECUENCIA_P (hogar) y ORDEN (persona)
 llave <- c("DIRECTORIO", "SECUENCIA_P", "ORDEN")
@@ -67,7 +67,6 @@ llave <- c("DIRECTORIO", "SECUENCIA_P", "ORDEN")
 # formalidad del punto 2.3
 vars_caracteristicas <- c(llave, "PERIODO", "MES", "P3271", "P3042", "P6090",
                           "P6040", "P6160", "DPTO", "AREA", "CLASE", "FEX_C18",
-                          "PT",
                           "PER", "P6100", "P6110") # Para construir informales
 
 vars_fuerza <- c(llave, "PET", "FT", "FFT", "P6240")
@@ -86,7 +85,21 @@ leer_modulo <- function(carpeta, nombre, vars, texto = character()) {
   archivo <- file.path(carpeta, paste0(nombre, ".parquet"))
   if (!file.exists(archivo)) stop("No existe: ", archivo)
   
-  datos <- read_parquet(archivo, col_select = all_of(vars))
+  # Enero de 2022 se convirtió a parquet con el delimitador equivocado: todo el
+  # módulo quedó en una sola columna separada por comas. Se vuelve a separar
+  if (ncol(read_parquet(archivo, as_data_frame = FALSE)) == 1) {
+    crudo <- read_parquet(archivo)
+    lineas <- c(names(crudo), crudo[[1]])
+    # Algunas líneas vienen en latin1 (por ejemplo la Ñ): se pasan a UTF-8
+    malas <- !validUTF8(lineas)
+    lineas[malas] <- iconv(lineas[malas], from = "latin1", to = "UTF-8")
+    datos <- read_csv(I(lineas),
+                      col_types = cols(.default = col_character()),
+                      progress = FALSE)
+    datos <- datos[vars]
+  } else {
+    datos <- read_parquet(archivo, col_select = all_of(vars))
+  }
   
   num <- setdiff(vars, texto)
   datos[num] <- lapply(datos[num], function(x) as.numeric(gsub(",", ".", x)))
@@ -227,11 +240,11 @@ for (anio in anios) {
 
 print("OK: no hay duplicados, ningún pegue aumentó las observaciones y la relación entre módulos se cumple")
 
-# Realizamos un pegue vertical para obtener la base de la GEIH 2023 - 2024
+# Realizamos un pegue vertical para obtener la base de la GEIH 2022 - 2026
 GEIH <- bind_rows(lista_GEIH)
 rm(lista_GEIH)
 
 #========================== Guardar Base Consolidada =========================#
 
 dir.create(file.path(ruta, "data", "procesada"), recursive = TRUE, showWarnings = FALSE)
-write_parquet(GEIH, file.path(ruta, "data", "procesada", "geih_panel_2023_2026_clean.parquet"))
+write_parquet(GEIH, file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"))

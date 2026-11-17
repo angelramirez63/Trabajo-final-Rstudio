@@ -4,7 +4,7 @@ Repositorio del trabajo final del taller de R (Universidad de los Andes).
 
 **Pregunta de investigación:** ¿qué efecto tuvo el aumento de 23 % del salario mínimo de 2026 (de $1.423.500 a $1.750.905) sobre el empleo formal, la informalidad y el ingreso laboral en Colombia, y cómo varió ese efecto según el peso del mínimo en el mercado laboral de cada ciudad (índice de Kaitz)?
 
-**Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2023 a agosto de 2026, más el IPC del DANE para deflactar.
+**Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2022 a agosto de 2026, más el IPC del DANE para deflactar.
 
 ## Estructura del repositorio
 
@@ -17,7 +17,7 @@ Trabajo-final-Rstudio
 │   │                           (2022 a agosto de 2026; 4 módulos por mes)
 │   ├── externos             <- Fuentes complementarias (IPC del DANE, sep. 2026)
 │   └── procesada            <- Bases construidas por los scripts
-│       ├── geih_panel_2023_2026_clean.parquet  <- Panel apilado persona-mes (salida del script 01)
+│       ├── geih_panel_2022_2026_clean.parquet  <- Panel apilado persona-mes (salida del script 01)
 │       └── Base_Departamentos_GEIH.csv         <- Indicadores por departamento, año y mes (script 02)
 ├── scripts                  <- Scripts de R, se ejecutan en orden numérico
 │   ├── 01_importar_y_apilar.R

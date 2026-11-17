@@ -64,9 +64,10 @@ guardar <- function(grafico, nombre, ancho = 8, alto = 5) {
 #========================= CARGA Y VARIABLES =================================#
 
 GEIH <- read_parquet(
-  file.path(ruta, "data", "procesada", "geih_panel_2023_2026_clean.parquet"),
+  file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"),
   col_select = c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "FEX_C18", "OCI",
-                 "INGLABO", "P6920"))
+                 "INGLABO", "P6920")) |>
+  filter(ANIO >= 2023)   # El panel trae desde 2022; los gráficos usan 2023-2026
 
 # Ocupados de 2023 a 2026.
 # Informalidad: aproximación por seguridad social. Es informal quien no cotiza
