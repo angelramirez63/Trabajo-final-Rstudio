@@ -4,7 +4,7 @@ Repositorio del trabajo final del taller de R (Universidad de los Andes).
 
 **Pregunta de investigación:** ¿qué efecto tuvo el aumento de 23 % del salario mínimo de 2026 (de $1.423.500 a $1.750.905) sobre el empleo formal, la informalidad y el ingreso laboral en Colombia, y cómo varió ese efecto según el peso del mínimo en el mercado laboral de cada ciudad (índice de Kaitz)?
 
-**Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2022 a agosto de 2026, más el IPC del DANE para deflactar.
+**Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2022 a agosto de 2026, más el IPC del DANE para deflactar. El panel incluye 2022, pero los análisis y la presentación usan de enero de 2023 a agosto de 2026 (44 meses): en 2022, 8 de las 32 áreas no traen la variable `AREA`.
 
 ## Estructura del repositorio
 
@@ -42,10 +42,15 @@ Trabajo-final-Rstudio
 | Gráficos y estadísticas descriptivas (script 04) | Listo (primera entrega) |
 | Índice de Kaitz y diferencias en diferencias | Pendiente |
 | Shiny App | Pendiente |
-| Documento final (máx. 5 páginas) y presentación (20 min) | Pendiente |
+| Documento final (máx. 5 páginas) | Pendiente |
+| Presentación (15 min según la rúbrica de presentaciones) | Enviada (v3 en `docs/`); se presenta el 18 de noviembre de 2026 |
 
 ## Cómo reproducir
 
 1. Clonar el repositorio (la carpeta `.git` permite a `here` ubicar la raíz).
 2. Tener los datos en `data/raw/` con la estructura descrita arriba.
 3. Ejecutar los scripts de `scripts/` en orden numérico (ver `scripts/README_scripts.md`).
+
+## Trazabilidad
+
+Los cambios hechos a la documentación y su motivo están en `docs/Registro_de_cambios.md`.

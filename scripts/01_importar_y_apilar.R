@@ -1,6 +1,6 @@
 # =============================================================================
 
-# Taller 2 #
+# Trabajo final - Importación y apilamiento de la GEIH #
 
 # Angel David Ramirez Torres - 202112704
 # Juan Mario Marengo Orozco - 200615120

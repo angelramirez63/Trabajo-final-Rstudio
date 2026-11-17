@@ -10,7 +10,7 @@ Convención: `código` es un nombre de archivo, variable o función. Cuando algo
 
 - **Pregunta:** ¿qué efecto tuvo el alza de 23 % del salario mínimo de 2026 (de $1.423.500 a $1.750.905) sobre el empleo formal, la informalidad y el ingreso laboral, y cómo varió según el peso del mínimo en cada ciudad?
 - **Datos:** microdatos de la GEIH (DANE), enero de 2022 a agosto de 2026, una fila por persona y mes. Panel apilado de 3.961.345 filas y 43 columnas.
-- **Flujo:** `data/raw` (parquet por mes y módulo) → script 01 → panel `geih_panel_2022_2026_clean.parquet` → script 02 → bases agregadas por departamento y por área (CSV) → script 04 → figuras y tabla descriptiva.
+- **Flujo:** `data/raw` (parquet por mes y módulo) → script 01 → panel `geih_panel_2022_2026_clean.parquet` → script 02 → bases agregadas por departamento y por área (CSV) → script 04 → figuras y tabla descriptiva → script 05 → cifras de la presentación y del guion.
 - **Hipótesis:** donde el mínimo pesa más (índice de Kaitz alto), la informalidad subió más y el empleo formal creció menos tras el alza de 2026; a la vez, el ingreso de los formales de la parte baja subió cerca de 23 %.
 - **Estado:** la parte descriptiva está hecha. El **índice de Kaitz, el modelo de diferencias en diferencias, la deflactación y la Shiny App no existen todavía**. La sección 4 deja la especificación propuesta.
 
@@ -20,6 +20,7 @@ Convención: `código` es un nombre de archivo, variable o función. Cuando algo
 | Construir variables y bases agregadas | `scripts/02_limpieza_filtros.R` | Hecho |
 | Deflactar con IPC | `scripts/03_deflactacion.R` | **No existe** |
 | Gráficas descriptivas | `scripts/04_graficos_descriptivos.R` | Hecho (usa 2023-2026) |
+| Cifras de la presentación y del guion | `scripts/05_cifras_presentacion.R` | Hecho (usa 2023-2026) |
 | Índice de Kaitz y diferencias en diferencias | (sin nombre) | **No existe** |
 | Shiny App | (sin nombre) | **No existe** |
 
@@ -137,7 +138,7 @@ De ellas, 1.695.040 son ocupados. La suma del factor de expansión en un mes es 
 | --- | --- | --- |
 | `data/externos/anex-IPC-Indices-sep2026.xlsx` | Índice de precios al consumidor (IPC total, base dic. 2018 = 100) | Hoy solo para mensualizar la canasta básica del gráfico 5. **No se ha usado para deflactar ingresos** |
 
-El salario mínimo y las líneas de pobreza están escritos a mano en el script 04 (ver sección 3).
+El salario mínimo está escrito a mano en los scripts 04 y 05 (el mismo vector en los dos) y las líneas de pobreza en el 04 (ver sección 3).
 
 ### 1.5 Bases agregadas que salen del script 02
 
@@ -152,7 +153,7 @@ Ambas tienen una fila por unidad geográfica, año y mes, con cálculos ponderad
 
 Columnas de ambas bases: `TGP (%)`, `Tasa Empleo (%)`, `Tasa Desempleo (%)`, `Tasa Formalidad (%)`, `Tasa Informalidad (%)`, `Edad_Media`, `Ingreso_Medio_Ocupados`, `Prop_Hombres`, `Prop_Mujeres` y siete `Prop_Educ_*`.
 
-**Por qué importa la unidad.** Con datos de enero a agosto de 2025, la informalidad difiere mucho entre el área y su departamento: Medellín 39,1 % frente a Antioquia 48,6 %; Cartagena 49,6 % frente a Bolívar 65,4 %; Popayán 51,8 % frente a Cauca 75,0 %; Pasto 56,4 % frente a Nariño 82,9 %. En Bogotá y en los departamentos de la Amazonía y la Orinoquía coinciden. Por eso la pregunta "por ciudad" se responde con `AREA`, no con `DPTO`.
+**Por qué importa la unidad.** Con datos de enero a agosto de 2025, la informalidad difiere mucho entre el área y su departamento: Medellín 39,1 % frente a Antioquia 48,6 %; Cartagena 49,6 % frente a Bolívar 65,4 %; Popayán 57,5 % frente a Cauca 79,9 %; Pasto 56,3 % frente a Nariño 82,9 %. En Bogotá y en los departamentos de la Amazonía y la Orinoquía coinciden. Por eso la pregunta "por ciudad" se responde con `AREA`, no con `DPTO`.
 
 ---
 
@@ -170,7 +171,7 @@ Se crean `ocupado` (1 si `OCI` es "Ocupado") y `desocupado` (1 si `DSI` es "Deso
 | Tasa de informalidad | Σ(w · informal) / Σ(w · ocupado) × 100 |
 | Tasa de formalidad | Σ(w · formal) / Σ(w · ocupado) × 100 |
 
-**Validación contra el DANE.** Los promedios de 2025 son desocupación 8,90 %, TGP 64,30 % y tasa de ocupación 58,58 %, frente a 8,9 %, 64,3 % y 58,6 % publicados. La desocupación de enero y diciembre de 2025 (11,6 % y 8,0 %), la informalidad de octubre de 2025 (56,1 %) y la desocupación anual de 2022 (11,2 %) y 2023 (10,2 %) también coinciden. La informalidad de diciembre de 2025 da 55,6 % frente a 55,5 % oficial. La tabla mensual completa se imprime al final del script 02 (sección 4 del script).
+**Validación contra el DANE.** Los promedios de 2025 son desocupación 8,90 %, TGP 64,30 % y tasa de ocupación 58,58 %, frente a 8,9 %, 64,3 % y 58,6 % publicados. La desocupación de enero y diciembre de 2025 (11,6 % y 8,0 %), la informalidad de octubre de 2025 (56,1 %) y la desocupación anual de 2022 (11,2 %) y 2023 (10,2 %) también coinciden. La informalidad de diciembre de 2025 da 55,6 % frente a 55,5 % oficial. La tabla mensual completa se imprime al final del script 02 (sección 4 del script). La informalidad de junio a agosto también coincide con los boletines técnicos del DANE (2026 y 2025): total nacional 54,8 % y 55,2 %, 13 ciudades 40,7 % y 41,9 %, 23 ciudades 42,0 % y 43,3 %, y centros poblados y rural disperso 83,1 % y 83,0 %, con diferencias de hasta 0,1 puntos; también coincide la de ciudades sueltas (Bogotá, Sincelejo, Cúcuta, Tunja). Las 32 áreas de `AREA` son las 32 ciudades y áreas metropolitanas del DANE (23 ciudades, 8 capitales de la Amazonía y la Orinoquía y San Andrés). La desocupación de 2025 por departamento difiere del boletín departamental del DANE en 0,2 puntos en promedio y 0,6 como máximo (Córdoba), porque ese boletín publica series empalmadas anuales.
 
 ### 2.2 Informalidad: una sola definición, la del DANE
 
@@ -238,7 +239,9 @@ El índice de Kaitz mide qué tan "alto" es el salario mínimo respecto a los in
 
 Se mide con datos de 2025, antes del tratamiento, para que no esté afectado por el alza de 2026. **No existe en el código; hay que construirlo.**
 
-**Hallazgo exploratorio (enero a agosto de 2025, 32 áreas):** el Kaitz va de 0,84 (Bogotá, San Andrés, Mocoa) a 1,58 (Sincelejo). Pero en **11 áreas la mediana es exactamente el mínimo ($1.423.500) y el Kaitz vale 1,00**, y varias otras comparten los mismos valores (por ejemplo 1,095 en cinco áreas). Eso pasa porque muchos trabajadores ganan justo el mínimo y la mediana cae sobre ese valor.
+**Hallazgo exploratorio (enero a agosto de 2025, 32 áreas):** el Kaitz va de 0,84 (Bogotá, San Andrés, Mocoa) a 1,58 (Sincelejo). Pero en **10 áreas la mediana es exactamente el mínimo ($1.423.500) y el Kaitz vale 1,00** (otra queda en 0,998), y varias otras comparten los mismos valores (por ejemplo 1,095 en cinco áreas). Eso pasa porque muchos trabajadores ganan justo el mínimo y la mediana cae sobre ese valor.
+
+**La ventana importa.** Con todo 2025 (enero a diciembre) el rango es 0,79 (Mocoa) a 1,42 (Sincelejo) y 11 áreas valen exactamente 1,00. El Kaitz cambia en 17 de las 32 áreas según se use enero-agosto o el año completo, así que hay que fijar una ventana y declararla (ver la decisión 4 de la sección 5).
 
 > **[Abierto]** La mediana discrimina poco: produce valores repetidos y empates. Alternativas que varían más de una ciudad a otra: la proporción de ocupados que gana menos de 1,0 mínimos (o hasta 1,1), el percentil 25 del ingreso, o el mínimo sobre la media. Hay que decidir cuál es la medida principal y usar las otras como robustez.
 
@@ -246,7 +249,7 @@ Se mide con datos de 2025, antes del tratamiento, para que no esté afectado por
 
 ## 3. Las gráficas y la tabla: cómo se obtuvieron
 
-Todas salen de `scripts/04_graficos_descriptivos.R`, que guarda en `outputs/figuras/` a 300 dpi y en `outputs/tablas/`. Lee del panel solo 8 columnas (`ANIO`, `MES`, `DIRECTORIO`, `SECUENCIA_P`, `FEX_C18`, `OCI`, `INGLABO`, `P6920`) y filtra `ANIO >= 2023`.
+Todas salen de `scripts/04_graficos_descriptivos.R`, que guarda en `outputs/figuras/` a 300 dpi y en `outputs/tablas/`. Lee del panel solo 8 columnas (`ANIO`, `MES`, `DIRECTORIO`, `SECUENCIA_P`, `ORDEN`, `FEX_C18`, `OCI`, `INGLABO`), filtra `ANIO >= 2023` y une la variable `EI` de `geih_informalidad_2022_2026.parquet` por la llave de persona. Ya no usa `P6920`.
 
 ### 3.1 Parámetros fijos del script (escritos a mano)
 
@@ -262,7 +265,7 @@ Todas salen de `scripts/04_graficos_descriptivos.R`, que guarda en `outputs/figu
 
 - **Datos:** ocupados con ingreso positivo, enero a agosto, 2025 y 2026, con `n_minimos` ≤ 4.
 - **Cálculo:** histograma ponderado con `weight = FEX_C18`, en densidad, con barras de 0,05 (gráfico 1) y de 0,25 (gráfico 2) mínimos, centradas para que el mínimo exacto caiga en la barra de 1. Cada año se divide por su propio mínimo.
-- **Qué muestra:** el mínimo es el ingreso más frecuente; en 2026 aparece un segundo pico en 1,14 mínimos ($2.000.000, el mínimo más el auxilio de transporte).
+- **Qué muestra:** el ingreso se concentra alrededor del mínimo (en 2026, el 10,1 % de los ocupados con ingreso gana $1.750.905 o $1.750.000) y aparece un segundo pico en 1,14 mínimos ($2.000.000, el mínimo más el auxilio de transporte). Cuidado con decir "exactamente un mínimo": en 2026 solo el 4,4 % reporta $1.750.905 y el valor exacto más frecuente es $2.000.000 (9,1 %); en 2025 sí lo es el mínimo ($1.423.500, 9,2 %).
 
 ### 3.3 Gráfico 3: box plot del ingreso por año (`03_...png`)
 
@@ -287,13 +290,13 @@ Todas salen de `scripts/04_graficos_descriptivos.R`, que guarda en `outputs/figu
 
 Por año (enero a agosto): ingreso mediano y medio, ingreso medio de formales e informales, porcentaje que gana alrededor de un mínimo (entre 0,95 y 1,05 mínimos), porcentaje que gana menos de 0,95 mínimos, ocupados en millones (promedio mensual) y tasa de informalidad. Es la base de los números de la Tabla 1 de la primera entrega.
 
-> **[Abierto]** Algunos números de la Tabla 1 de `Primera_entrega.md` **no salen de ningún script del repositorio**: los ocupados formales e informales en millones (10,58 y 13,02 para 2025), el percentil 25 en mínimos (0,56 y 0,53) y el 4,2 % y 9,1 % que reporta exactamente $2.000.000. Hay que agregarlos al script 04 o documentar de dónde salieron, porque el equipo pedagógico y la rúbrica exigen reproducibilidad.
+> **[Abierto, parcialmente resuelto]** El script 05 reproduce los ocupados formales e informales en millones (con la definición del DANE: 10,41 y 13,19 en 2025) y el 4,2 % y 9,1 % que reporta exactamente $2.000.000. La media del ingreso en mínimos (1,32 y 1,28) y el percentil 25 (0,56 y 0,53) salen del script 04 (objeto `cajas`: se imprimen pero no se guardan en CSV). Sigue abierta la fila "ocupados con menos de 1 mínimo" (46,4 % y 45,7 %): no sale de "menos de 1 mínimo", sino de un umbral de 0,995 mínimos. Con menos de 1 mínimo da 48,2 % y 51,9 %, y con menos de 0,95 da 43,4 % y 44,4 %. La diferencia viene de que el 5,8 % de los ocupados de 2026 reporta $1.750.000, que queda justo debajo del mínimo. Hay que escoger un umbral y escribirlo en la tabla.
 
 > **[Abierto]** La Tabla 1 y los gráficos 4 y 5 de `Primera_entrega.md` se hicieron con la aproximación por pensión. Con la definición del DANE cambian: la tasa de informalidad de enero a agosto pasa a 55,9 % en 2025 y 54,9 % en 2026 (antes 55,2 % y 54,1 %); el ingreso medio de los formales a $2,82 y $3,35 millones (antes 2,85 y 3,37) y el de los informales a $1,11 y $1,31 millones (antes 1,06 y 1,26). La mediana, la media, el porcentaje en el mínimo y los ocupados no cambian. Hay que actualizar esos números y las dos figuras en el documento de la entrega.
 
 ### 3.7 Lo que las gráficas muestran hasta ahora
 
-La mediana del ingreso es 1 mínimo en 2025 y 2026; el ingreso medio baja de 1,32 a 1,28 mínimos de 2025 a 2026 (el mínimo creció más que el ingreso medio); la informalidad promedio (definición del DANE) cae de 55,9 % a 54,9 % entre enero-agosto de 2025 y 2026; el ingreso medio de los formales sube 18,6 % y el de los informales 18,2 %. A nivel nacional **no se ve** el salto de informalidad que plantea la hipótesis, lo cual es la razón de pasar al análisis por ciudad.
+La mediana del ingreso es 1 mínimo en 2025 ($1.423.500) y casi 1 en 2026 ($1.750.000, o sea 0,9995 mínimos); el ingreso medio baja de 1,32 a 1,28 mínimos de 2025 a 2026 (el mínimo creció más que el ingreso medio); la informalidad promedio (definición del DANE) cae de 55,9 % a 54,9 % entre enero-agosto de 2025 y 2026; el ingreso medio de los formales sube 18,6 % y el de los informales 18,2 %. A nivel nacional **no se ve** el salto de informalidad que plantea la hipótesis, lo cual es la razón de pasar al análisis por ciudad.
 
 ---
 
@@ -329,7 +332,7 @@ Y_ct = α_c + γ_t + β · (Kaitz_c × Post_t) + X_ct'δ + ε_ct
 - `γ_t`: efectos fijos de **año-mes**. Absorben `Post_t` y la estacionalidad común. Debe ser año-mes (por ejemplo 2026-03), no solo el mes del año; si fuera solo el mes del año, `Post_t` no queda absorbido y se confunde con la tendencia.
 - `β`: coeficiente de interés. Es el efecto diferencial del alza por unidad de Kaitz.
 - `X_ct`: controles opcionales (composición por educación, edad, sexo, proporción de hombres), disponibles en la base.
-- Estimación con `fixest::feols`, ponderando por la población del área (`Poblacion_Total` o `PET_Pond`) y con errores agrupados por área.
+- Estimación con `fixest::feols`, ponderando por la población del área (`Poblacion_Total` o `PET_Pond`, que el script 02 calcula pero **no exporta** en `Base_Areas_GEIH.csv`) y con errores agrupados por área.
 
 ### 4.4 Prueba de supuestos y falsificación
 
@@ -351,7 +354,7 @@ El ingreso de la parte baja de la distribución requiere microdatos, no el panel
 | Pendiente | Dónde |
 | --- | --- |
 | Índice de Kaitz por área (y medida alternativa) | Nuevo script o sección en 02 |
-| Tasa de empleo formal y formales en la base por área | Script 02 (exportar `Formales_Pond`) |
+| Tasa de empleo formal, formales y población por área en la base | Script 02 (exportar `Formales_Pond`, `PET_Pond` y `Poblacion_Total`) |
 | Ingresos reales (deflactar) | Script 03 |
 | Ingresos individuales para percentiles | Script 03 o de modelos |
 | Estimación, placebo y estudio de eventos | Script de modelos (`fixest`) |
@@ -362,8 +365,9 @@ El ingreso de la parte baja de la distribución requiere microdatos, no el panel
 - **Pocos clústeres.** Con 32 áreas, los errores estándar agrupados por área son poco confiables; hay que ser prudentes con la significancia (bootstrap tipo wild cluster).
 - **Efecto relativo, no absoluto.** Esta especificación identifica la diferencia entre áreas, no el efecto promedio del alza en el país (lo común lo absorben `γ_t`).
 - **Kaitz correlacionado con otras cosas.** Un Kaitz alto suele ir con ciudades más pobres e informales, que pueden tener tendencias distintas por razones ajenas al mínimo. El estudio de eventos y el placebo son el control de esto.
-- **Muestra pequeña en algunas áreas.** Cada área-mes tiene entre 94 y 1.503 ocupados observados (mediana 765); las áreas que corresponden a departamentos enteros pequeños (Amazonas, Guainía, Vaupés, Vichada, San Andrés, Arauca, Casanare, Putumayo, Guaviare) son más ruidosas. **[Abierto]** decidir si se excluyen o se trabaja solo con las ciudades principales.
+- **Muestra pequeña en algunas áreas.** Cada área-mes tiene entre 94 y 1.503 ocupados observados (mediana 765); las áreas que corresponden a departamentos enteros pequeños (Amazonas, Guainía, Vaupés, Vichada, San Andrés, Arauca, Casanare, Putumayo, Guaviare) son más ruidosas. **[Abierto]** decidir si se excluyen o se trabaja solo con las ciudades principales. Con datos de 2023 a 2026, la desviación típica mensual de la informalidad es de 8 a 9 puntos en Leticia, Inírida, Mocoa y Puerto Carreño y menor de 2 en Medellín y Villavicencio, y hay celdas extremas (por ejemplo, Leticia en agosto de 2025 con desocupación de 0 %). Conviene agregar por periodo (enero-agosto) en vez de usar el mes suelto.
 - **Periodo corto.** Solo hay 8 meses posteriores al alza y puede ser poco para ver el ajuste.
+- **Terremoto del 10 de agosto de 2026.** Un sismo de magnitud 7,4, con epicentro en Chocó, afectó a Cali, Manizales y Pereira. En agosto de 2026, el último mes del periodo posterior, la tasa de ocupación nacional cae 2,2 puntos frente a julio (en 2025 había caído 0,5), y entre las áreas la caída es de 5,0 puntos en Pereira y 2,0 en Cali. Hay que correr una sensibilidad sin agosto de 2026. **[Abierto]** confirmar en el boletín técnico del DANE si ajustó los factores de expansión de ese mes: una fuente lo menciona y no se pudo verificar.
 - **Incertidumbre jurídica.** El Consejo de Estado suspendió el decreto en febrero y se levantó la suspensión en julio; el efecto puede estar atenuado o anticipado.
 - **Auxilio de transporte.** El ingreso reportado puede incluirlo (pico en $2.000.000); hay que decidir si se trata como parte del costo laboral.
 - **Mediciones.** Ingreso en pesos corrientes (hasta no deflactar), definición de informalidad que debe unificarse y ingresos atípicos sin tratar.
@@ -394,6 +398,9 @@ El ingreso de la parte baja de la distribución requiere microdatos, no el panel
 | `docs/codigo_informalidad_stata.xlsx` | Código oficial del DANE para la informalidad (insumo del script 02) |
 | `outputs/figuras/01` a `05` | Gráficos de la primera entrega |
 | `outputs/tablas/estadisticas_descriptivas.csv` | Tabla descriptiva por año |
+| `outputs/tablas/tabla1_presentacion.csv`, `serie_informalidad_ene_ago.csv`, `cambio_ingreso_figura10.csv` y `cifras_datos.csv` | Cifras de la presentación y del guion (script 05) |
 | `docs/Primera_entrega.md` | Primera entrega |
 | `docs/notas_primera_entrega.xlsx` | Observaciones del equipo pedagógico |
+| `docs/G8_salario_minimo_2026_v3.pptx` y `docs/Guion_G8_salario_minimo_2026_v2.docx` | Presentación enviada y su guion (versiones vigentes) |
+| `docs/Registro_de_cambios.md` | Qué se cambió en la documentación y por qué |
 
