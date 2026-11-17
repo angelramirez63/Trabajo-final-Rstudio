@@ -144,12 +144,20 @@ mutate(
   Es_Hombre = ifelse(as.character(P3271) == "1" | grepl("hombre", as.character(P3271), ignore.case = TRUE), 1, 0),
   Es_Mujer  = ifelse(as.character(P3271) == "2" | grepl("mujer",  as.character(P3271), ignore.case = TRUE), 1, 0),
   
-  # Dummies de Educación
-  Educ_Primaria = ifelse(grepl("primaria", P3042, ignore.case = TRUE), 1, 0),
-  Educ_Secundaria = ifelse(grepl("secundaria", P3042, ignore.case = TRUE), 1, 0),
-  Educ_Media = ifelse(grepl("Media", P3042, ignore.case = TRUE), 1, 0),
-  Educ_Universitaria = ifelse(grepl("Universitaria", P3042, ignore.case = TRUE), 1, 0),
-  Educ_Tecnica = ifelse(grepl("Técnica", P3042, ignore.case = TRUE), 1, 0)
+  # Dummies de educación: 7 categorías excluyentes, definidas sobre la población
+  # en edad de trabajar (PET, 15 años y más) con nivel educativo informado.
+  # P3042 es un factor cuyos niveles siguen el código del DANE (1 a 13; el 14.º
+  # nivel es "No sabe, no informa"), así que as.integer() devuelve el código
+  Educ_cod    = as.integer(P3042),
+  Educ_Valida = ifelse(PET == 1 & Educ_cod %in% 1:13, 1, 0),   # denominador de las proporciones
+
+  Educ_Ninguno       = ifelse(Educ_Valida == 1 & Educ_cod %in% c(1, 2), 1, 0),      # Ninguno y preescolar
+  Educ_Primaria      = ifelse(Educ_Valida == 1 & Educ_cod == 3, 1, 0),              # Básica primaria
+  Educ_Secundaria    = ifelse(Educ_Valida == 1 & Educ_cod == 4, 1, 0),              # Básica secundaria
+  Educ_Media         = ifelse(Educ_Valida == 1 & Educ_cod %in% c(5, 6, 7), 1, 0),   # Media académica, técnica y normalista
+  Educ_Tecnica_Tecnologica = ifelse(Educ_Valida == 1 & Educ_cod %in% c(8, 9), 1, 0), # Técnica profesional y tecnológica
+  Educ_Universitaria = ifelse(Educ_Valida == 1 & Educ_cod == 10, 1, 0),             # Universitaria
+  Educ_Posgrado      = ifelse(Educ_Valida == 1 & Educ_cod %in% c(11, 12, 13), 1, 0) # Especialización, maestría y doctorado
 )
 
 # ==============================================================================
@@ -184,11 +192,14 @@ crear_base_agrupada <- function(datos, variables_agrupacion) {
       Prop_Hombres           = (sum(Es_Hombre * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
       Prop_Mujeres           = (sum(Es_Mujer * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
       
-      Prop_Educ_Primaria     = (sum(Educ_Primaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
-      Prop_Educ_Secundaria   = (sum(Educ_Secundaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
-      Prop_Educ_Media        = (sum(Educ_Media * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
-      Prop_Educ_Universitaria= (sum(Educ_Universitaria * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
-      Prop_Educ_Tecnica      = (sum(Educ_Tecnica * FEX_C18, na.rm = TRUE) / Poblacion_Total) * 100,
+      # Proporciones de educación: sobre la PET con nivel educativo informado (suman 100 %)
+      Prop_Educ_Ninguno      = (sum(Educ_Ninguno * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Primaria     = (sum(Educ_Primaria * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Secundaria   = (sum(Educ_Secundaria * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Media        = (sum(Educ_Media * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Tecnica_Tecnologica = (sum(Educ_Tecnica_Tecnologica * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Universitaria = (sum(Educ_Universitaria * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
+      Prop_Educ_Posgrado     = (sum(Educ_Posgrado * FEX_C18, na.rm = TRUE) / sum(Educ_Valida * FEX_C18, na.rm = TRUE)) * 100,
       
       .groups = "drop"
     ) %>%
@@ -207,7 +218,8 @@ crear_base_agrupada <- function(datos, variables_agrupacion) {
       `TGP (%)`, `Tasa Empleo (%)`, `Tasa Desempleo (%)`, `Tasa Formalidad (%)`, `Tasa Informalidad (%)`,
       Edad_Media, Ingreso_Medio_Ocupados,
       Prop_Hombres, Prop_Mujeres,
-      Prop_Educ_Primaria, Prop_Educ_Secundaria, Prop_Educ_Media, Prop_Educ_Universitaria, Prop_Educ_Tecnica
+      Prop_Educ_Ninguno, Prop_Educ_Primaria, Prop_Educ_Secundaria, Prop_Educ_Media,
+      Prop_Educ_Tecnica_Tecnologica, Prop_Educ_Universitaria, Prop_Educ_Posgrado
     )
 }
 
