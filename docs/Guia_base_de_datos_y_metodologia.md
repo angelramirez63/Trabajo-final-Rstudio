@@ -397,4 +397,3 @@ El ingreso de la parte baja de la distribución requiere microdatos, no el panel
 | `docs/Primera_entrega.md` | Primera entrega |
 | `docs/notas_primera_entrega.xlsx` | Observaciones del equipo pedagógico |
 
-`geih_panel_2023_2026_clean.parquet` (en `data/procesada/`) es una versión anterior sin 2022 y está obsoleta.
