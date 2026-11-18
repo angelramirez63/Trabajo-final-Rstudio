@@ -1,6 +1,6 @@
 # Figuras y tablas (`/outputs`)
 
-Resultados generados por `scripts/04_graficos_descriptivos.R`. Se citan en los documentos de `/docs`.
+Resultados generados por los scripts 04, 05 y 06 (las figuras, solo por el 04). Se citan en los documentos de `/docs`.
 
 ## Contenido
 
@@ -18,6 +18,7 @@ Resultados generados por `scripts/04_graficos_descriptivos.R`. Se citan en los d
 
 - `estadisticas_descriptivas.csv`: indicadores de la Tabla 1 de la primera entrega (enero-agosto de 2025 y 2026).
 - `tabla1_presentacion.csv`, `serie_informalidad_ene_ago.csv`, `cambio_ingreso_figura10.csv` y `cifras_datos.csv`: cifras de la presentación y del guion (script 05), con la informalidad del DANE.
+- `alza_minimo_nominal_real.csv`: alza nominal y real del salario mínimo en 2023-2026 y acumulado 2023-2025 (script 06). Pesos corrientes; el real descuenta la inflación del año anterior (dic/dic, columna `alza_real_pct`) o el promedio de enero-agosto (`alza_real_prom_ene_ago_pct`). En la fila acumulada, la inflación es la de diciembre de 2021 a diciembre de 2024 (la de los años previos a cada alza). Fuente: decretos del salario mínimo e IPC total nacional del DANE.
 
 ## Requisitos de la rúbrica
 

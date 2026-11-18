@@ -4,7 +4,7 @@ Scripts del procesamiento y análisis de la GEIH (enero de 2022 a agosto de 2026
 
 ## Paquetes
 
-`dplyr`, `readr`, `tidyr`, `ggplot2`, `openxlsx`, `arrow`, `stringr`, `scales`, `here`
+`dplyr`, `readr`, `tidyr`, `ggplot2`, `openxlsx`, `readxl`, `arrow`, `stringr`, `scales`, `here`
 
 Para las rutas se usa `here`. Para los pasos pendientes se prevén `srvyr` (estimaciones ponderadas) y `fixest` (diferencias en diferencias).
 
@@ -15,10 +15,11 @@ Para las rutas se usa `here`. Para los pasos pendientes se prevén `srvyr` (esti
 3. *(`03_deflactacion.R`, pendiente)*: pasar los ingresos nominales a pesos constantes con el IPC de `data/externos/`.
 4. **`04_graficos_descriptivos.R`**: genera las 5 figuras de la primera entrega (usa solo 2023-2026) en `outputs/figuras/` y `outputs/tablas/estadisticas_descriptivas.csv`. Usa la informalidad del DANE (`EI` del script 02), por lo que **debe correrse después del script 02**.
 5. **`05_cifras_presentacion.R`**: reproduce las cifras de la presentación y del guion (datos de la diapositiva 6, Tabla 1 de enero-agosto 2025 frente a 2026, serie de informalidad de la figura 9 y cambios de ingreso de la figura 10), para todos los ocupados y para los de 18 a 65 años. Guarda cuatro CSV en `outputs/tablas/`. Debe correrse después del script 02.
-6. *(modelos, pendiente)*: índice de Kaitz por ciudad y diferencias en diferencias.
+6. **`06_alza_real_minimo.R`**: calcula el alza nominal y real del salario mínimo en 2023-2026 con el IPC total nacional (`data/externos/anex-IPC-Indices-sep2026.xlsx`). El alza real principal descuenta la inflación del año anterior (dic/dic) y la alternativa usa el promedio de enero-agosto frente al del año anterior. Incluye una fila con el acumulado 2023-2025. Guarda `outputs/tablas/alza_minimo_nominal_real.csv`. No depende de los otros scripts.
+7. *(modelos, pendiente)*: índice de Kaitz por ciudad y diferencias en diferencias.
 
 ## Notas
 
 - Todos los scripts usan `here::here()` para ubicar la raíz del repositorio (detecta la carpeta `.git`), así que funcionan sin importar el directorio de trabajo.
 - Comentar el código explicando qué hace cada bloque importante.
-- El salario mínimo (`smmlv`) está escrito a mano, con los mismos valores, en los scripts 04 y 05; si cambia hay que editar los dos.
+- El salario mínimo (`smmlv`) está escrito a mano, con los mismos valores, en los scripts 04, 05 y 06 (el 06 agrega 2022, que solo sirve para el alza de 2023); si cambia hay que editar los tres.

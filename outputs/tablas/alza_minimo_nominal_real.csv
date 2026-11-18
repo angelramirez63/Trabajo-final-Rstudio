@@ -1,0 +1,6 @@
+"anio","salario_minimo","decreto","alza_nominal_pct","inflacion_anio_previo_dic_pct","alza_real_pct","inflacion_prom_ene_ago_pct","alza_real_prom_ene_ago_pct"
+"2023",1160000,"Decreto 2613 de 2022",16,13.12,2.54,12.54,3.08
+"2024",1300000,"Decreto 2292 de 2023",12.07,9.28,2.56,7.23,4.51
+"2025",1423500,"Decreto 1572 de 2024",9.5,5.2,4.09,5.08,4.21
+"2026",1750905,"Decreto 1469 de 2025",23,5.1,17.03,5.77,16.29
+"2023-2025 (acumulado)",1423500,,42.35,30.04,9.46,26.8,12.26

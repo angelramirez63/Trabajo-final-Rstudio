@@ -4,6 +4,39 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 18 de noviembre de 2026 · Tabla del alza nominal y real del salario mínimo
+
+**Qué se agregó.** `scripts/06_alza_real_minimo.R` y su salida `outputs/tablas/alza_minimo_nominal_real.csv`. También se actualizaron `scripts/README_scripts.md` (script 06, paquete `readxl`, nota de `smmlv` en tres scripts) y `outputs/README_outputs.md` (descripción de la tabla). No se tocó ningún otro archivo.
+
+**Por qué.** Para la motivación del trabajo: la presentación solo cita el 23 % nominal, y el alza real de 2026 (cerca de 17 %) es casi el doble del acumulado real de 2023-2025 (9,5 %) y cuatro veces la de 2025.
+
+**Resultados** (pesos corrientes; real = alza nominal descontada la inflación del año anterior, dic/dic):
+
+| Año | Mínimo | Alza nominal | Inflación del año previo | Alza real | Alza real con el promedio ene-ago |
+| --- | --- | --- | --- | --- | --- |
+| 2023 | $1.160.000 | 16,00 % | 13,12 % | 2,54 % | 3,08 % |
+| 2024 | $1.300.000 | 12,07 % | 9,28 % | 2,56 % | 4,51 % |
+| 2025 | $1.423.500 | 9,50 % | 5,20 % | 4,09 % | 4,21 % |
+| 2026 | $1.750.905 | 23,00 % | 5,10 % | 17,03 % | 16,29 % |
+| 2023-2025 acumulado | $1.423.500 | 42,35 % | 30,04 % | 9,46 % | 12,26 % |
+
+**Cómo se calculó y por qué hay dos medidas del alza real.** El mínimo es una cifra fija desde el 1 de enero y los precios siguen subiendo durante el año, así que su valor real no es un solo número. La medida principal descuenta la inflación que ya se conocía al fijarlo (dic/dic del año anterior). La alternativa compara el promedio de enero-agosto de cada año, que es la ventana de los ingresos de la GEIH. Otras ventanas con el mismo IPC dan 15,8 % (ago/ago) y 16,8 % (ene/ene) para 2026. Cambiar de índice (IPC de pobres, vulnerables, clase media o ingresos altos, según los boletines del DANE) mueve el resultado menos de 0,5 puntos: 16,95 % a 17,18 % con dic/dic y 15,61 % a 16,06 % con ago/ago.
+
+**Fuentes.**
+
+- Niveles del mínimo: [Decreto 2613 de 2022](https://normativa.colpensiones.gov.co/colpensiones/compilacion/docs/decreto_2613_2022.htm) ($1.160.000), [Decreto 2292 de 2023](https://normativa.colpensiones.gov.co/colpensiones/compilacion/docs/decreto_2292_2023.htm) ($1.300.000), [Decreto 1572 de 2024](https://normativa.colpensiones.gov.co/colpensiones/compilacion/docs/decreto_1572_2024.htm) ($1.423.500) y [Decreto 1469 de 2025](https://normativa.colpensiones.gov.co/compilacion/docs/decreto_1469_2025.htm) ($1.750.905). Se abrió el texto de los tres primeros; el de 2026 ya se verificó en la revisión del 17 de noviembre.
+- IPC total nacional (base diciembre de 2018 = 100): `data/externos/anex-IPC-Indices-sep2026.xlsx`. Coincide con los boletines del DANE: [dic-2025](https://www.dane.gov.co/files/operaciones/IPC/dic2025/bol-IPC-dic2025.pdf) da 5,10 % y el anexo también; [ago-2026](https://www.dane.gov.co/files/operaciones/IPC/ago2026/bol-IPC-ago2026.pdf) da 6,24 % y el índice del anexo da 6,25 % (redondeo de los índices).
+
+**Advertencias.**
+
+- **2025: 9,50 % o 9,54 %.** El Gobierno anunció 9,54 % ([La República](https://www.larepublica.co/economia/incremento-del-salario-minimo-se-decreto-por-9-54-y-quedo-en-1-623-000-millones-4028474), [Bancolombia](https://www.bancolombia.com/empresas/capital-inteligente/actualidad-economica-sectorial/salario-minimo-colombia-2025)), pero los niveles del decreto dan 9,50 %. Ninguna fuente explica la diferencia. La tabla usa los niveles, igual que la Primera entrega (9,5 %). En el alza real la diferencia es de una centésima.
+- **El salario de 2022 ($1.000.000)** sale de un recuento de prensa ([Blu Radio](https://www.bluradio.com/economia/bolsillo/salario-minimo-en-ultimos-10-anos-en-colombia-asi-ha-subido-con-diferentes-presidentes-so35)); no se abrió el Decreto 1724 de 2021, que lo fijó.
+- **La inflación de la fila acumulada** (30,04 %) va de diciembre de 2021 a diciembre de 2024, es decir, la de los tres años previos a cada alza. No es la inflación de 2023 a 2025.
+- Es un deflactor nacional. No sirve para comparar el costo de vida entre ciudades, y el IPC por ciudad cubre 22 de las 32 áreas.
+- El mínimo está escrito a mano en el script 06 (y en los 04 y 05): si cambia, hay que editar los tres.
+
+---
+
 ## 17 de noviembre de 2026 · Revisión de consistencia de cifras y datos
 
 **Motivo.** Antes de la entrega final se revisaron los scripts, las bases, los CSV de `outputs/`, la presentación v3, el guion y los documentos, contra los datos del panel y contra las cifras oficiales del DANE. Lo que se encontró se separa en tres grupos: lo que ya se corrigió (sección 2), lo que no se tocó porque la presentación ya se envió (sección 4) y lo que afecta a los modelos (sección 5).
