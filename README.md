@@ -2,7 +2,7 @@
 
 Repositorio del trabajo final del taller de R (Universidad de los Andes).
 
-**Pregunta de investigación:** ¿Las ciudades donde el salario mínimo pesaba más antes de 2026 tuvieron un aumento relativo mayor de la informalidad tras el alza de 23 % del salario mínimo (de $1.423.500 a $1.750.905)? El peso del mínimo se mide con el índice de Kaitz y el cambio de la informalidad se descompone en empleo formal e informal (ver `docs/Plan_entrega_final.md`).
+**Pregunta de investigación:** ¿Las ciudades donde el salario mínimo pesaba más antes de 2026 tuvieron un aumento relativo mayor de la informalidad tras el alza de 23 % del salario mínimo (de $1.423.500 a $1.750.905)? El peso del mínimo se mide con la fracción de ocupados que en 2025 ganaba entre el mínimo viejo y el nuevo (el índice de Kaitz queda como alternativa), y el cambio de la informalidad se descompone en empleo formal e informal (ver `docs/Plan_entrega_final.md`).
 
 **Datos:** microdatos de la Gran Encuesta Integrada de Hogares (GEIH) del DANE, enero de 2022 a agosto de 2026, más el IPC del DANE (para el alza real del mínimo y la canasta básica). El panel incluye 2022, pero los análisis y la presentación usan de enero de 2023 a agosto de 2026 (44 meses): en 2022, 8 de las 32 áreas no traen la variable `AREA`.
 
@@ -41,7 +41,7 @@ Trabajo-final-Rstudio
 | Deflactación con IPC (script 03) | Ya no es necesaria: el ingreso dejó de ser un resultado |
 | Alza nominal y real del mínimo (script 06) | Listo |
 | Gráficos y estadísticas descriptivas (script 04) | Listo (primera entrega) |
-| Índice de Kaitz y diferencias en diferencias | Pendiente |
+| Fracción afectada, índice de Kaitz y diferencias en diferencias | Pendiente |
 | Shiny App | Pendiente |
 | Documento final (máx. 5 páginas) | Pendiente |
 | Presentación (15 min según la rúbrica de presentaciones) | Enviada (v3 en `docs/`); se presenta el 18 de noviembre de 2026 |

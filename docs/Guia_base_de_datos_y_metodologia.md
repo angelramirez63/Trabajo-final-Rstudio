@@ -8,11 +8,11 @@ Convención: `código` es un nombre de archivo, variable o función. Cuando algo
 
 ## 0. Resumen en un minuto
 
-- **Pregunta (acotada el 29 de noviembre de 2026, ver `Plan_entrega_final.md`):** ¿Las ciudades donde el salario mínimo pesaba más antes de 2026 tuvieron un aumento relativo mayor de la informalidad tras el alza de 23 % del salario mínimo (de $1.423.500 a $1.750.905)? La primera entrega incluía también el empleo formal y el ingreso como resultados; ahora el empleo formal e informal solo sirven para descomponer el cambio de la informalidad, y el ingreso solo se usa para construir el índice de Kaitz.
+- **Pregunta (acotada el 29 de noviembre de 2026, ver `Plan_entrega_final.md`):** ¿Las ciudades donde el salario mínimo pesaba más antes de 2026 tuvieron un aumento relativo mayor de la informalidad tras el alza de 23 % del salario mínimo (de $1.423.500 a $1.750.905)? La primera entrega incluía también el empleo formal y el ingreso como resultados; ahora el empleo formal e informal solo sirven para descomponer el cambio de la informalidad, y el ingreso solo se usa para medir cuánto pesaba el mínimo en cada área (fracción afectada y, como alternativa, el Kaitz).
 - **Datos:** microdatos de la GEIH (DANE), enero de 2022 a agosto de 2026, una fila por persona y mes. Panel apilado de 3.961.345 filas y 43 columnas.
 - **Flujo:** `data/raw` (parquet por mes y módulo) → script 01 → panel `geih_panel_2022_2026_clean.parquet` → script 02 → bases agregadas por departamento y por área (CSV) → script 04 → figuras y tabla descriptiva → script 05 → cifras de la presentación y del guion.
-- **Hipótesis:** donde el mínimo pesa más (índice de Kaitz alto), la informalidad subió más tras el alza de 2026. La descomposición dice si fue por menos empleo formal, por más empleo informal o por ambas cosas.
-- **Estado:** la parte descriptiva está hecha. El **índice de Kaitz, el modelo de diferencias en diferencias y la Shiny App no existen todavía**. La sección 4 deja la especificación propuesta.
+- **Hipótesis:** donde el mínimo pesa más (mayor fracción de ocupados entre el mínimo viejo y el nuevo), la informalidad subió más tras el alza de 2026. La descomposición dice si fue por menos empleo formal, por más empleo informal o por ambas cosas.
+- **Estado:** la parte descriptiva está hecha. La **fracción afectada, el índice de Kaitz, el modelo de diferencias en diferencias y la Shiny App no existen todavía** en el repositorio. La sección 4 deja la especificación decidida.
 
 | Etapa | Script | Estado |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Convención: `código` es un nombre de archivo, variable o función. Cuando algo
 | Gráficas descriptivas | `scripts/04_graficos_descriptivos.R` | Hecho (usa 2023-2026) |
 | Cifras de la presentación y del guion | `scripts/05_cifras_presentacion.R` | Hecho (usa 2023-2026) |
 | Alza nominal y real del mínimo | `scripts/06_alza_real_minimo.R` | Hecho (para la motivación) |
-| Índice de Kaitz y diferencias en diferencias | (sin nombre) | **No existe** |
+| Fracción afectada, Kaitz y diferencias en diferencias | (sin nombre) | **No existe** |
 | Shiny App | (sin nombre) | **No existe** |
 
 ---
@@ -148,7 +148,7 @@ Ambas tienen una fila por unidad geográfica, año y mes, con cálculos ponderad
 | Archivo | Unidad | Filas | Notas |
 | --- | --- | --- | --- |
 | `Base_Departamentos_GEIH.csv` | `DPTO`, `ANIO`, `MES` | 1.848 | Toda la población del departamento (capital más resto) |
-| `Base_Areas_GEIH.csv` | `AREA`, `ANIO`, `MES` | 1.696 | 24 áreas con los 56 meses y 8 áreas con 44 meses (ver abajo). Excluye las filas con `AREA` `NA`. **Es la unidad para el índice de Kaitz por ciudad** |
+| `Base_Areas_GEIH.csv` | `AREA`, `ANIO`, `MES` | 1.696 | 24 áreas con los 56 meses y 8 áreas con 44 meses (ver abajo). Excluye las filas con `AREA` `NA`. **Es la unidad del modelo de diferencias en diferencias** (la fracción afectada y el Kaitz se calculan desde los microdatos del panel) |
 
 **Cobertura de `AREA` en 2022.** En 2022 solo 24 áreas traen `AREA`. Las otras 8 (códigos 81 Arauca, 85 Casanare, 86 Putumayo, 91 Amazonas, 94 Guainía, 95 Guaviare, 97 Vaupés y 99 Vichada) tienen `AREA` vacía en 2022 y aparecen desde enero de 2023, de modo que tienen 44 meses y no 56. Si se usa 2022 como periodo previo, esas 8 áreas no tienen datos de ese año.
 
@@ -205,11 +205,12 @@ Ningún ocupado queda sin clasificar. La definición reproduce las cifras oficia
 - **`n_minimos`** (script 04) = `INGLABO` / salario mínimo del mismo año. Un valor de 1 significa ganar exactamente el mínimo vigente. Esto hace comparables años distintos sin deflactar.
 - En todas las estimaciones de ingreso se usan solo ocupados con `INGLABO` > 0.
 - **`Ingreso_Medio_Ocupados`** (script 02): media ponderada de `INGLABO` entre ocupados con ingreso positivo.
-- **Uso en la entrega final:** el ingreso ya no es un resultado. Sirve para construir el índice de Kaitz (sección 2.6) y para las figuras descriptivas que muestran que el alza se cumplió (concentración en el mínimo). Como el Kaitz compara el mínimo y la mediana del mismo año, no requiere deflactar.
+- **Uso en la entrega final:** el ingreso ya no es un resultado. Sirve para construir la fracción afectada y el índice de Kaitz (sección 2.6) y para las figuras descriptivas que muestran que el alza se cumplió (concentración en el mínimo). Como las dos medidas comparan ingresos de 2025 con mínimos en pesos de su año, no requieren deflactar.
+- **Auxilio de transporte:** en 2025, el 10 % de los ocupados con ingreso reporta exactamente el mínimo ($1.423.500) y solo el 1,2 % reporta el mínimo más el auxilio ($1.623.500). Quien gana el mínimo lo reporta sin auxilio, así que las medidas de intensidad usan el mínimo solo.
 
 **Calidad del ingreso.** Entre los ocupados, `INGLABO` es `NA` en 4,8 % (2022), 4,3 % (2023), 4,9 % (2024), 2,8 % (2025) y 2,3 % (2026), y es 0 en 0,9 % a 1,5 % según el año. Los familiares sin remuneración tienen `NA` el 100 % de las veces, lo cual es legítimo. El problema real está en independientes y patrones: en 2025, 5,0 % de los patrones tienen `NA` y 3,3 % tienen 0; entre cuenta propia, 1,0 % `NA` y 1,95 % cero. Contar esos casos como 0 bajaba la media 2025 de $1.906.078 a $1.836.389 (3,7 %), por eso se excluyen.
 
-> **[Abierto]** El máximo de `INGLABO` es $200.000.000 y **no se ha tratado ningún ingreso atípico** (la propuesta de la primera entrega decía "marcación de ingresos atípicos"). Afecta las medias, no las medianas ni los percentiles. Como el ingreso ya no es un resultado y el Kaitz usa la mediana, solo importa para las medias de las figuras descriptivas.
+> **[Abierto]** El máximo de `INGLABO` es $200.000.000 y **no se ha tratado ningún ingreso atípico** (la propuesta de la primera entrega decía "marcación de ingresos atípicos"). Afecta las medias, no las medianas ni los percentiles. Como el ingreso ya no es un resultado y la fracción afectada y el Kaitz usan umbrales y la mediana, solo importa para las medias de las figuras descriptivas.
 
 ### 2.4 Educación (script 02)
 
@@ -233,19 +234,31 @@ El script usa el código numérico del nivel (`as.integer(P3042)`), no el texto.
 - `Prop_Hombres`, `Prop_Mujeres`: proporción ponderada de la población total.
 - `Ingreso_Medio_Ocupados`: ver 2.3.
 
-### 2.6 El índice de Kaitz (aún no implementado)
+### 2.6 Intensidad del tratamiento: fracción afectada y Kaitz (aún no implementados)
 
-El índice de Kaitz mide qué tan "alto" es el salario mínimo respecto a los ingresos de una ciudad:
+**Decisión (29 de noviembre de 2026):** la medida principal es la **fracción afectada** (Card, 1992) y el Kaitz queda como alternativa. Ambas se miden con todo 2025 (enero a diciembre), antes del tratamiento, ponderadas con `FEX_C18` y entre ocupados con `INGLABO` > 0. **Ninguna existe en el código; hay que construirlas.**
 
-> `Kaitz_c = salario mínimo de 2025 / ingreso mediano de los ocupados del área c en 2025`
+> `FA_c = proporción de ocupados del área c con $1.423.500 ≤ INGLABO < $1.750.905 en 2025`
 
-Se mide con datos de 2025, antes del tratamiento, para que no esté afectado por el alza de 2026. **No existe en el código; hay que construirlo.**
+Son los trabajadores a los que el alza obliga a subir el pago: quien ganaba menos que el mínimo viejo ya estaba por fuera de la norma (casi siempre en la informalidad) y quien ganaba más que el nuevo no se ve tocado.
 
-**Hallazgo exploratorio (enero a agosto de 2025, 32 áreas):** el Kaitz va de 0,84 (Bogotá, San Andrés, Mocoa) a 1,58 (Sincelejo). Pero en **10 áreas la mediana es exactamente el mínimo ($1.423.500) y el Kaitz vale 1,00** (otra queda en 0,998), y varias otras comparten los mismos valores (por ejemplo 1,095 en cinco áreas). Eso pasa porque muchos trabajadores ganan justo el mínimo y la mediana cae sobre ese valor.
+> `Kaitz_c = $1.423.500 / mediana de INGLABO de todos los ocupados del área c en 2025`
 
-**La ventana importa.** Con todo 2025 (enero a diciembre) el rango es 0,79 (Mocoa) a 1,42 (Sincelejo) y 11 áreas valen exactamente 1,00. El Kaitz cambia en 17 de las 32 áreas según se use enero-agosto o el año completo, así que hay que fijar una ventana y declararla (ver la decisión 4 de la sección 5).
+**Cálculo exploratorio con todo 2025** (scripts temporales, no versionados):
 
-> **[Abierto]** La mediana discrimina poco: produce valores repetidos y empates. Alternativas que varían más de una ciudad a otra: la proporción de ocupados que gana menos de 1,0 mínimos (o hasta 1,1), el percentil 25 del ingreso, o el mínimo sobre la media. Hay que decidir cuál es la medida principal y usar las otras como robustez.
+| Medida | Rango | Mitad central | Correlación con la informalidad de 2025 | Placebo 2024 (t) | Placebo 2025 (t) |
+| --- | --- | --- | --- | --- | --- |
+| Fracción afectada | 8,6 % – 38,3 % | 17 % – 27 % | −0,49 | −0,3 | −0,5 |
+| Kaitz con mediana | 0,79 – 1,42 | 0,95 – 1,00 | 0,69 | −3,1 | −0,7 |
+| Kaitz con media | 0,49 – 1,01 | 0,67 – 0,83 | 0,78 | −4,2 | −1,1 |
+
+El placebo es la regresión del cambio anual de la informalidad por área sobre la medida, ponderada por ocupados. Con el Kaitz falla el de 2024: las áreas con Kaitz alto, que son las más informales, ya reducían su informalidad más rápido antes del alza. Las dos medidas ordenan distinto a las áreas (correlación −0,17).
+
+**Hallazgo anterior sobre la ventana del Kaitz (enero a agosto de 2025, 32 áreas):** el Kaitz va de 0,84 (Bogotá, San Andrés, Mocoa) a 1,58 (Sincelejo). Pero en **10 áreas la mediana es exactamente el mínimo ($1.423.500) y el Kaitz vale 1,00** (otra queda en 0,998), y varias otras comparten los mismos valores (por ejemplo 1,095 en cinco áreas). Eso pasa porque muchos trabajadores ganan justo el mínimo y la mediana cae sobre ese valor.
+
+**La ventana importa.** Con todo 2025 (enero a diciembre) el rango es 0,79 (Mocoa) a 1,42 (Sincelejo) y 11 áreas valen exactamente 1,00. El Kaitz cambia en 17 de las 32 áreas según se use enero-agosto o el año completo, Por eso se fija la ventana en todo 2025 para las dos medidas (decisión 4 de la sección 5).
+
+> **Resuelto (29 de noviembre de 2026):** la mediana discrimina poco y el Kaitz falla el placebo, así que la fracción afectada es la medida principal. La ventana es todo 2025. El Kaitz con mediana se reporta como alternativa y el Kaitz con media se menciona en el texto.
 
 ---
 
@@ -304,13 +317,13 @@ La mediana del ingreso es 1 mínimo en 2025 ($1.423.500) y casi 1 en 2026 ($1.75
 
 ## 4. Cómo probaremos la hipótesis: metodología y especificación
 
-> Esta sección es **propuesta**: nada de esto está implementado, salvo los insumos descriptivos. Se basa en el plan de la primera entrega (Kaitz por ciudad, diferencias en diferencias con intensidad de tratamiento, `fixest`, placebo 2024-2025) y lo detalla. Desde el 29 de noviembre de 2026 sigue la pregunta acotada de `Plan_entrega_final.md` (secciones 1.1 a 1.5). Las decisiones que faltan están marcadas como **[Abierto]**.
+> Nada de esto está implementado, salvo los insumos descriptivos. Se basa en el plan de la primera entrega (diferencias en diferencias con intensidad de tratamiento, `fixest`, placebo 2024-2025) y lo detalla. Desde el 29 de noviembre de 2026 sigue la pregunta acotada y la especificación decidida en `Plan_entrega_final.md` (secciones 1.1 a 1.5). Las decisiones que faltan están marcadas como **[Abierto]**.
 
 ### 4.1 Hipótesis
 
-Sea `Kaitz_c` la intensidad del tratamiento en el área `c`, y `Post_t` = 1 desde enero de 2026.
+Sea `FA_c` la intensidad del tratamiento en el área `c` (fracción afectada, sección 2.6), y `Post_t` = 1 desde enero de 2026.
 
-- **Hipótesis principal:** las áreas con mayor Kaitz tuvieron mayor aumento relativo de la informalidad tras el alza. Coeficiente esperado: β > 0.
+- **Hipótesis principal:** las áreas con mayor fracción afectada tuvieron mayor aumento relativo de la informalidad tras el alza. Coeficiente esperado: β > 0.
 - **Descomposición (no es una hipótesis aparte):** si β > 0, se analiza si el cambio vino de menos empleo formal, de más empleo informal o de ambas cosas, y si la ocupación total cambió (reasignación frente a destrucción de empleo).
 
 La GEIH encuesta hogares distintos cada mes y no sigue a las personas, así que no se observan transiciones de formal a informal: solo cambios netos en el número de formales e informales de cada área. Los resultados se redactan como "compatibles con" un mecanismo.
@@ -319,14 +332,18 @@ Las hipótesis de la primera entrega sobre el empleo formal (como resultado prop
 
 ### 4.2 Idea central: diferencias en diferencias con intensidad continua
 
-Todas las áreas recibieron el alza, así que no hay grupo de control "puro". La identificación viene de que el alza afecta más a donde el mínimo está más cerca del ingreso típico. Se compara el cambio entre antes y después de enero de 2026 **entre áreas con distinto Kaitz**. El efecto común a todas las áreas (inflación general, coyuntura nacional) lo absorben los efectos fijos de tiempo.
+Todas las áreas recibieron el alza, así que no hay grupo de control "puro". La identificación viene de que el alza obliga a subir el pago de una proporción distinta de trabajadores en cada área. Se compara el cambio entre antes y después de enero de 2026 **entre áreas con distinta fracción afectada**. En la regresión no hay grupos: cada área tiene su intensidad continua. Los grupos (fracción afectada alta o baja, corte en la mediana) solo se usan en la gráfica de tendencias. El efecto común a todas las áreas (el alza misma, la inflación, la coyuntura nacional) lo absorben los efectos fijos de tiempo.
+
+**Supuesto de identificación:** sin el alza de 23 %, la informalidad habría evolucionado igual en áreas con fracción afectada alta y baja.
+
+**Qué mide β:** el mínimo sube todos los años (16 % en 2023, 12,1 % en 2024, 9,5 % en 2025), así que los años previos no son "sin tratamiento". β mide el efecto de un alza excepcionalmente grande frente a las habituales.
 
 ### 4.3 Especificación principal (panel área-mes)
 
-Unidad: área `c` (32 áreas de `Base_Areas_GEIH.csv`) y mes `t`. Periodo: enero de 2023 a agosto de 2026 (las 32 áreas tienen datos completos desde 2023; en 2022 faltan 8).
+Unidad: área `c` (32 áreas de `Base_Areas_GEIH.csv`) y mes `t`. Periodo: enero de 2023 a agosto de 2026 (las 32 áreas tienen datos completos desde 2023; en 2022 faltan 8). Son **1.408 observaciones** (32 × 44), con 32 grupos para los errores.
 
 ```
-Y_ct = α_c + γ_t + β · (Kaitz_c × Post_t) + X_ct'δ + ε_ct
+Y_ct = α_c + γ_t + β · (FA_c × Post_t) + (Z_c,2025 × Post_t)'δ + ε_ct
 ```
 
 - `Y_ct`: resultado del área en el mes, medido de tres formas (son las alternativas metodológicas del plan, sección 1.3). Con `F` = formales ponderados, `I` = informales ponderados y `PET` = población en edad de trabajar:
@@ -338,47 +355,49 @@ Y_ct = α_c + γ_t + β · (Kaitz_c × Post_t) + X_ct'δ + ε_ct
   | 3. Tasas sobre la PET | `F / PET`, `I / PET`, `(F + I) / PET` | `β[ocupación] = β[formal] + β[informal]` | No depende de la población. Distingue reasignación (cae la tasa formal, sube la informal y la ocupación no cambia) de destrucción de empleo (cae la ocupación) |
 
   **No están en la base** `F`, `I` ni la PET por área y mes: el script 02 calcula `Formales_Pond` y `PET_Pond` pero no los exporta. Hay que agregarlos, junto con los informales y los conteos sin ponderar.
-- `α_c`: efectos fijos de área. Absorben el nivel de `Kaitz_c`, por eso **no se incluye `Kaitz_c` solo**.
+- `α_c`: efectos fijos de área. Absorben el nivel de `FA_c`, por eso **no se incluye `FA_c` solo**.
 - `γ_t`: efectos fijos de **año-mes**. Absorben `Post_t` y la estacionalidad común. Debe ser año-mes (por ejemplo 2026-03), no solo el mes del año; si fuera solo el mes del año, `Post_t` no queda absorbido y se confunde con la tendencia.
-- `β`: coeficiente de interés. Es el efecto diferencial del alza por unidad de Kaitz.
-- `X_ct`: controles (composición por educación, edad media, proporción de hombres), disponibles en la base. Van porque un Kaitz alto puede coincidir con una mano de obra menos educada. Los resultados se reportan con y sin controles. **[Abierto]** lista final (comentario E2 del plan).
-- Estimación con `fixest::feols`, ponderando por la población del área (`Poblacion_Total` o `PET_Pond`, que el script 02 calcula pero **no exporta** en `Base_Areas_GEIH.csv`) y con errores agrupados por área.
+- `β`: coeficiente de interés. Es el efecto diferencial del alza por punto de fracción afectada. Se reporta como la diferencia entre un área del percentil 75 y una del percentil 25 de `FA_c`.
+- `Z_c,2025 × Post_t`: controles (comentario E2 del plan, **resuelto**). Características de la **PET** de 2025 por área (participación por nivel educativo, edad media, proporción de hombres) y la tasa de informalidad de 2025, fijas e interactuadas con `Post_t`. Se usan la PET y 2025, y no los ocupados de cada mes, porque el alza puede cambiar quién trabaja: un control afectado por el tratamiento absorbería parte del efecto. La informalidad de 2025 × `Post` controla que las áreas más informales sigan su propia tendencia de convergencia. Los resultados se reportan con y sin controles. Las variables de la base (`Edad_Media`, `Prop_Hombres`, educación) están calculadas sobre toda la población; hay que calcularlas sobre la PET de 2025.
+- Estimación con `fixest::feols`, **ponderando por los ocupados del área en 2025** (peso fijo; el script 02 no exporta los ocupados ponderados por área) y con errores agrupados por área. Sin ponderar, como robustez.
+- **Frecuencia mensual.** La precisión de β depende de las 32 áreas, no del número de filas: promediar a trimestres daría casi el mismo β. Se usa el mes porque no pierde filas y porque el periodo posterior (enero a agosto) no cierra en trimestres.
 
 ### 4.4 Prueba de supuestos y falsificación
 
 1. **Placebo 2024-2025.** Repetir la especificación con `Post` = 1 desde enero de 2025 sobre los datos de 2024 a 2025 (el mínimo subió 9,5 %). Un β placebo cercano a cero apoya que el resultado de 2026 no es una diferencia de tendencia entre áreas.
-2. **Estudio de eventos.** Reemplazar `Post_t` por interacciones de `Kaitz_c` con cada periodo (por año-trimestre, con un periodo de referencia). Los coeficientes antes de 2026 deben ser cercanos a cero (tendencias paralelas); lo que cambie en 2026 es el efecto.
+2. **Estudio de eventos.** Reemplazar `Post_t` por interacciones de `FA_c` con cada periodo, con el último trimestre de 2025 como referencia: **por trimestre en el cuerpo** del documento y **por mes en el anexo**. Se revisa si hay anticipación en diciembre de 2025, cuando se anunció el alza. El tercer trimestre de 2026 solo tiene julio y agosto. Los coeficientes antes de 2026 deben ser cercanos a cero (tendencias paralelas); lo que cambie en 2026 es el efecto.
 3. **Estacionalidad.** El comparable natural es enero-agosto de cada año; usar efectos fijos de mes del año además de año-mes, o comparar solo esos meses.
-4. **Gráfica de tendencias paralelas.** La informalidad mensual 2023-2026 de las áreas con Kaitz alto frente a las de Kaitz bajo, con una línea en enero de 2026 (comentario P1 de la plenaria).
-5. **Pocos clústeres.** Wild cluster bootstrap (`fwildclusterboot`) y efecto mínimo detectable.
-6. **Sensibilidades.** Sin agosto de 2026 (terremoto), con el Kaitz de otra ventana y por departamento.
+4. **Gráfica de tendencias paralelas.** La informalidad mensual 2023-2026 de las áreas con fracción afectada alta frente a las de fracción afectada baja (corte en la mediana), con una línea en enero de 2026 (comentario P1 de la plenaria).
+5. **Pocos clústeres.** Wild cluster bootstrap (`fwildclusterboot`) y efecto mínimo detectable. Cálculo exploratorio con los cambios de 2024 y 2025: 1,6 a 1,9 puntos de informalidad por una desviación estándar más de fracción afectada (0,9 a 1,1 con el Kaitz). Se recalcula con enero–agosto en el script de modelos.
+6. **Sensibilidades.** El Kaitz como intensidad; sin ponderar; colapsado a antes y después (enero–agosto de 2026 frente a enero–agosto de 2025, 64 observaciones, robusto a la correlación serial); por departamento. **No se incluyen** sensibilidades por choques regionales (ciudades de frontera, terremoto). Agosto de 2026 se queda en la muestra: el terremoto se refleja en septiembre, que está fuera.
 
 ### 4.5 Robustez con microdatos y alternativas descartadas
 
-- **Regresión individual:** la probabilidad de ser informal (`EI` = 0) sobre `Kaitz_c × Post_t`, con controles individuales (educación, sexo, edad), efectos fijos de área y de año-mes, ponderada con `FEX_C18` y con errores agrupados por área. Mejora la precisión de los controles, pero la variación del tratamiento sigue viniendo de 32 áreas. Es robustez de la medida 1.
-- **Alternativas descartadas como especificación principal:** el antes y el después nacional (no tiene contrafactual) y el Kaitz binario (pierde información y depende del corte; solo se usa en la gráfica de tendencias).
-- **Ingreso:** ya no se estima. Se conserva la gráfica descriptiva de concentración en el mínimo (gráficos 1 y 3), que muestra que el nuevo mínimo "llegó" al ingreso reportado y justifica medir la exposición con el Kaitz.
+- **Regresión individual:** la probabilidad de ser informal (`EI` = 0) sobre `FA_c × Post_t`, con controles individuales (educación, sexo, edad), efectos fijos de área y de año-mes, ponderada con `FEX_C18` y con errores agrupados por área. Mejora la precisión de los controles, pero la variación del tratamiento sigue viniendo de 32 áreas. Es robustez de la medida 1.
+- **Alternativas descartadas como especificación principal** (detalle en `Plan_entrega_final.md`, sección 1.5): el antes y el después nacional (no tiene contrafactual); el Kaitz con mediana o con media (casi no varía o se confunde con la informalidad, y falla el placebo de 2024); la intensidad binaria (pierde información; solo se usa en la gráfica de tendencias); el panel trimestral (casi el mismo β con menos filas); los controles de los ocupados mes a mes (malos controles).
+- **Ingreso:** ya no se estima. Se conserva la gráfica descriptiva de concentración en el mínimo (gráficos 1 y 3), que muestra que el nuevo mínimo "llegó" al ingreso reportado y justifica medir la exposición con la fracción afectada.
 
 ### 4.6 Qué falta para implementarlo
 
 | Pendiente | Dónde |
 | --- | --- |
-| Índice de Kaitz por área (y medida alternativa) | Nuevo script o sección en 02 |
-| Formales, informales, PET y población por área y mes (ponderados y sin ponderar) | Script 02 (exportar `Formales_Pond`, `PET_Pond`, `Poblacion_Total` y los informales) |
+| Fracción afectada y Kaitz por área (2025) | Nuevo script o sección en 02 |
+| Formales, informales, ocupados, PET y población por área y mes (ponderados y sin ponderar) | Script 02 (exportar `Formales_Pond`, `PET_Pond`, `Poblacion_Total`, los ocupados y los informales) |
+| Controles: características de la PET de 2025 por área | Script 02 o el de intensidad |
 | Estimación de las tres medidas, placebo, estudio de eventos y wild bootstrap | Script de modelos (`fixest`) |
 | Tabla de resultados, gráfica de contribuciones de formales e informales y figura de coeficientes | Script de modelos |
-| Mapas del Kaitz y del cambio de la informalidad | Script de modelos o de figuras (`sf`) |
+| Mapas de la fracción afectada y del cambio de la informalidad | Script de modelos o de figuras (`sf`) |
 
 ### 4.7 Limitaciones que debemos reconocer
 
 - **Pocos clústeres.** Con 32 áreas, los errores estándar agrupados por área son poco confiables; hay que ser prudentes con la significancia (bootstrap tipo wild cluster).
 - **Efecto relativo, no absoluto.** Esta especificación identifica la diferencia entre áreas, no el efecto promedio del alza en el país (lo común lo absorben `γ_t`).
-- **Kaitz correlacionado con otras cosas.** Un Kaitz alto suele ir con ciudades más pobres e informales, que pueden tener tendencias distintas por razones ajenas al mínimo. El estudio de eventos y el placebo son el control de esto.
+- **Intensidad correlacionada con otras cosas.** Un Kaitz alto va con ciudades más pobres e informales, que ya venían convergiendo (por eso falla su placebo y no es la medida principal). La fracción afectada pasa los placebos, pero también se correlaciona con la informalidad (−0,49). El estudio de eventos, los placebos y el control de informalidad de 2025 × `Post` se ocupan de esto.
 - **Muestra pequeña en algunas áreas.** Cada área-mes tiene entre 94 y 1.503 ocupados observados (mediana 765); las áreas que corresponden a departamentos enteros pequeños (Amazonas, Guainía, Vaupés, Vichada, San Andrés, Arauca, Casanare, Putumayo, Guaviare) son más ruidosas. **[Abierto]** decidir si se excluyen o se trabaja solo con las ciudades principales. Con datos de 2023 a 2026, la desviación típica mensual de la informalidad es de 8 a 9 puntos en Leticia, Inírida, Mocoa y Puerto Carreño y menor de 2 en Medellín y Villavicencio, y hay celdas extremas (por ejemplo, Leticia en agosto de 2025 con desocupación de 0 %). Conviene agregar por periodo (enero-agosto) en vez de usar el mes suelto.
 - **Periodo corto.** Solo hay 8 meses posteriores al alza y puede ser poco para ver el ajuste.
-- **Terremoto del 10 de agosto de 2026.** Un sismo de magnitud 7,4, con epicentro en Chocó, afectó a Cali, Manizales y Pereira. En agosto de 2026, el último mes del periodo posterior, la tasa de ocupación nacional cae 2,2 puntos frente a julio (en 2025 había caído 0,5), y entre las áreas la caída es de 5,0 puntos en Pereira y 2,0 en Cali. Hay que correr una sensibilidad sin agosto de 2026. **[Abierto]** confirmar en el boletín técnico del DANE si ajustó los factores de expansión de ese mes: una fuente lo menciona y no se pudo verificar.
+- **Terremoto del 10 de agosto de 2026.** Un sismo de magnitud 7,4, con epicentro en Chocó, afectó a Cali, Manizales y Pereira. En agosto de 2026, el último mes del periodo posterior, la tasa de ocupación nacional cae 2,2 puntos frente a julio (en 2025 había caído 0,5), y entre las áreas la caída es de 5,0 puntos en Pereira y 2,0 en Cali. **Decisión (29 de noviembre de 2026):** agosto se queda en la muestra y no hay sensibilidad sin agosto, porque los efectos del sismo se reflejan en septiembre, que está fuera del periodo. **[Abierto]** confirmar en el boletín técnico del DANE si ajustó los factores de expansión de ese mes: una fuente lo menciona y no se pudo verificar.
 - **Incertidumbre jurídica.** El Consejo de Estado suspendió el decreto en febrero y se levantó la suspensión en julio. El mínimo de $1.750.905 rigió todo 2026 (el Decreto 159 de 2026 mantuvo el valor durante la suspensión), así que la incertidumbre se trata como parte del tratamiento; como robustez, se estima el efecto mes a mes.
-- **Auxilio de transporte.** El ingreso reportado puede incluirlo (pico en $2.000.000). Importa para medir el Kaitz: hay que decidir si el costo laboral es solo el mínimo o también el auxilio.
+- **Auxilio de transporte.** Quien gana el mínimo lo reporta sin auxilio (en 2025, 10 % reporta exactamente el mínimo y 1,2 % el mínimo más el auxilio), así que la fracción afectada y el Kaitz usan el mínimo solo (sección 2.3).
 - **Cambios netos, no transiciones.** La GEIH no sigue a las personas: la descomposición muestra cambios netos de formales e informales, no flujos de un estado a otro.
 
 ---
@@ -386,13 +405,14 @@ Y_ct = α_c + γ_t + β · (Kaitz_c × Post_t) + X_ct'δ + ε_ct
 ## 5. Decisiones que necesitamos tomar antes de implementar
 
 1. ~~¿Una sola definición de informalidad?~~ **Resuelto:** se usa la del DANE en todo el trabajo (sección 2.2).
-2. ¿Cómo medimos el peso del mínimo: mediana (que produce empates), proporción bajo el mínimo, percentil 25? Recomendación: proporción de ocupados que gana hasta 1,1 mínimos como medida principal y la mediana como robustez.
-3. ¿Qué áreas incluimos? Las 32, o solo las ciudades principales.
-4. ¿Qué periodo usamos (desde 2022 o desde 2023) y qué ventana de comparación (todo el año o enero a agosto)?
-5. ¿Cómo tratamos los ingresos atípicos (recorte por percentil, por ejemplo)? Pierde importancia: el ingreso ya no es un resultado y el Kaitz usa la mediana; solo afecta las medias de las figuras descriptivas.
-6. ¿Qué incluye el costo laboral: solo el mínimo o también el auxilio de transporte?
+2. ~~¿Cómo medimos el peso del mínimo?~~ **Resuelto (29 de noviembre de 2026):** fracción afectada de 2025 como medida principal y Kaitz con mediana de todos los ocupados como alternativa (sección 2.6).
+3. ¿Qué áreas incluimos? Las 32, o solo las ciudades principales. Propuesta: las 32.
+4. ~~¿Qué periodo y qué ventana?~~ **Resuelto (29 de noviembre de 2026):** panel mensual de enero de 2023 a agosto de 2026; intensidad medida con todo 2025; el colapsado compara enero–agosto.
+5. ¿Cómo tratamos los ingresos atípicos (recorte por percentil, por ejemplo)? Pierde importancia: el ingreso ya no es un resultado y las medidas de intensidad usan umbrales y la mediana; solo afecta las medias de las figuras descriptivas.
+6. ~~¿Qué incluye el costo laboral?~~ **Resuelto (29 de noviembre de 2026):** el mínimo solo, porque el ingreso reportado en el mínimo no incluye el auxilio (sección 2.3).
 7. ~~¿Qué resultados estudiamos?~~ **Resuelto (29 de noviembre de 2026):** solo la informalidad, con su descomposición en empleo formal e informal (sección 4.1 y `Plan_entrega_final.md`).
-8. ¿Qué controles entran en `X_ct`?
+8. ~~¿Qué controles entran?~~ **Resuelto (29 de noviembre de 2026):** características de la PET de 2025 y la informalidad de 2025, interactuadas con `Post` (sección 4.3).
+9. ~~¿Cómo se ponderan las áreas?~~ **Resuelto (29 de noviembre de 2026):** por los ocupados de 2025; sin ponderar como robustez.
 
 ---
 

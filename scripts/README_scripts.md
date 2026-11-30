@@ -16,7 +16,7 @@ Para las rutas se usa `here`. Para los pasos pendientes se prevén `srvyr` (esti
 4. **`04_graficos_descriptivos.R`**: genera las 5 figuras de la primera entrega (usa solo 2023-2026) en `outputs/figuras/` y `outputs/tablas/estadisticas_descriptivas.csv`. Usa la informalidad del DANE (`EI` del script 02), por lo que **debe correrse después del script 02**.
 5. **`05_cifras_presentacion.R`**: reproduce las cifras de la presentación y del guion (datos de la diapositiva 6, Tabla 1 de enero-agosto 2025 frente a 2026, serie de informalidad de la figura 9 y cambios de ingreso de la figura 10), para todos los ocupados y para los de 18 a 65 años. Guarda cuatro CSV en `outputs/tablas/`. Debe correrse después del script 02.
 6. **`06_alza_real_minimo.R`**: calcula el alza nominal y real del salario mínimo en 2023-2026 con el IPC total nacional (`data/externos/anex-IPC-Indices-sep2026.xlsx`). El alza real principal descuenta la inflación del año anterior (dic/dic) y la alternativa usa el promedio de enero-agosto frente al del año anterior. Incluye una fila con el acumulado 2023-2025. Guarda `outputs/tablas/alza_minimo_nominal_real.csv`. No depende de los otros scripts.
-7. *(modelos, pendiente)*: índice de Kaitz por ciudad y diferencias en diferencias sobre la informalidad, con su descomposición en empleo formal e informal.
+7. *(modelos, pendiente)*: fracción afectada por ciudad (y el índice de Kaitz como alternativa) y diferencias en diferencias sobre la informalidad, con su descomposición en empleo formal e informal.
 
 ## Notas
 

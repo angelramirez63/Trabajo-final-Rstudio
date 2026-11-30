@@ -4,6 +4,35 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 29 de noviembre de 2026 · Diseño del modelo de diferencias en diferencias
+
+**Qué se decidió.** Se cierran las decisiones metodológicas abiertas del plan:
+
+| Decisión | Qué queda | Motivo |
+| --- | --- | --- |
+| Intensidad del tratamiento | **Fracción afectada** (Card, 1992): proporción de ocupados de 2025 con $1.423.500 ≤ `INGLABO` < $1.750.905. El Kaitz (mínimo / mediana de todos los ocupados de 2025) queda como alternativa | Exploración con todo 2025: con el Kaitz, 11 de 32 áreas valen exactamente 1,00 y el placebo de 2024 falla (t ≈ −3,1); con la media falla igual (t ≈ −4,2). La fracción afectada varía de 8,6 % a 38,3 % y pasa los dos placebos |
+| Auxilio de transporte | Umbrales y numerador con el mínimo solo | En 2025, 10 % reporta exactamente el mínimo y 1,2 % el mínimo más el auxilio |
+| Ventana de la intensidad | Todo 2025 | Antes del tratamiento; fija la ventana que estaba abierta |
+| Frecuencia | Panel mensual, 1.408 observaciones; estudio de eventos por trimestre en el cuerpo y por mes en el anexo | La precisión depende de las 32 áreas, no de las filas; el mes no pierde observaciones |
+| Controles (E2) | Características de la PET de 2025 (educación, edad media, proporción de hombres) e informalidad de 2025, × `Post` | Evitar malos controles; controlar la convergencia de las áreas informales |
+| Ponderación | Ocupados de 2025; sin ponderar como robustez | Resultado del trabajador promedio; las áreas ruidosas pesan menos |
+| Agosto de 2026 | Se queda; se elimina la sensibilidad "sin agosto" | El terremoto se refleja en septiembre, fuera de la muestra |
+| Choques regionales | No se incluyen sensibilidades (frontera, terremoto) | Decisión del grupo |
+
+**Poder estadístico (E5, PE4).** El efecto mínimo detectable exploratorio es de 1,6 a 1,9 puntos de informalidad por una desviación estándar más de fracción afectada. Reemplaza el cálculo ilustrativo anterior ("12 puntos por unidad de Kaitz").
+
+Los cálculos se hicieron con scripts temporales fuera del repositorio; se rehacen en el script de modelos.
+
+**Archivos actualizados:**
+
+- **`Plan_entrega_final.md`:** secciones 1.2 (especificación completa), 1.3, 1.4, 1.5 (nuevas alternativas descartadas), matriz (P1, E1, E2 resuelto, PE5, PE6), 2.3 (observaciones y efecto mínimo detectable), 3 y 4.
+- **`Guia_base_de_datos_y_metodologia.md`:** secciones 0, 2.3 (auxilio), 2.6 (reescrita: fracción afectada y Kaitz), 4.1 a 4.7 y 5 (decisiones 2, 4, 6, 8 y 9 resueltas).
+- **`README.md`** y **`scripts/README_scripts.md`:** la intensidad se mide con la fracción afectada.
+
+**Pendiente.** Qué áreas incluir (propuesta: las 32).
+
+---
+
 ## 29 de noviembre de 2026 · Plan de la entrega final y matriz de retroalimentación
 
 **Qué se agregó.** `docs/Plan_entrega_final.md` y su fila en `docs/README_docs.md`. No se tocó ningún otro archivo.
@@ -36,7 +65,7 @@ Con esto quedan resueltos E3 (hilo de la historia) y PE1 (pregunta amplia), y el
 - **`README.md`:** pregunta acotada, el IPC solo para el alza real y la canasta, el script 03 como "ya no es necesario" y el script 06 en la tabla de estado.
 - **`scripts/README_scripts.md`:** el script 03 no se va a crear y se conserva su número; el paso 7 menciona la descomposición.
 
-**Pendiente.** Sigue abierta la lista de controles (E2).
+**Pendiente.** Sigue abierta la lista de controles (E2). *(Resuelto en la entrada de arriba.)*
 
 ---
 
