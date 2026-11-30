@@ -295,7 +295,7 @@ La @tbl-comentarios-presentacion recoge los comentarios de la presentación: el 
 
 ```{r}
 #| label: tbl-comentarios-presentacion
-#| tbl-cap: "Comentarios de la presentación (18 de noviembre de 2026)"
+#| tbl-cap: "Comentarios de la presentación"
 #| tbl-colwidths: [25, 50, 25]
 tribble(
   ~Comentario, ~`Cómo se respondió`, ~Sección,
