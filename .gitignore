@@ -2,3 +2,6 @@ data/raw.zip
 data/procesada/geih_panel_2022_2026_clean.csv
 .Rhistory
 ~$*
+
+# Shapefile de municipios del MGN (93 MB): no se versiona; solo se usa el de departamentos
+data/raw/shapefiles/MGN_MPIO_POLITICO.*

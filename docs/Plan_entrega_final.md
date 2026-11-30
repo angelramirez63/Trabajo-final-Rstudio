@@ -149,7 +149,7 @@ La tasa de informalidad (medida 1) no distingue entre estas dos historias, y por
 Las 32 áreas son todas las que la GEIH identifica con `AREA`; no se pueden ampliar. La regresión tiene 1.408 observaciones (32 áreas × 44 meses), pero la información efectiva viene de 32 áreas: el tratamiento es fijo por área y los errores se agrupan por área. Cada celda área-mes tiene entre 94 y 1.450 ocupados encuestados (mediana 736), y la tasa mensual de un área se mueve unos 3,9 puntos solo por ruido. Card (1992) estimó este mismo diseño con 51 estados. La respuesta tiene cuatro partes:
 
 1. **Cuantificar la limitación.** Reportar el efecto mínimo detectable (80 % de poder, 5 % de significancia). Un cálculo exploratorio con los cambios de 2024 y 2025 da **1,6 a 1,9 puntos de informalidad por una desviación estándar más de fracción afectada** (0,9 a 1,1 puntos con el Kaitz). Es decir, con 32 áreas se detectan diferencias de 1 a 2 puntos entre áreas más y menos expuestas; un efecto menor no se distingue del ruido, y así se dirá. Se recalcula con enero–agosto en el script de modelos.
-2. **Inferencia para pocos clústeres.** Además de los errores agrupados por área, usar el wild cluster bootstrap (`fwildclusterboot`).
+2. **Inferencia para pocos clústeres.** Además de los errores agrupados por área, usar el wild cluster bootstrap, programado a mano con `fixest` (sección 4.1).
 3. **Microdatos.** Estimar una regresión individual de la probabilidad de ser informal, ponderada con `FEX_C18`. Mejora la precisión de los controles, pero la variación del tratamiento sigue viniendo de 32 áreas, y así se dirá.
 4. **Robustez por departamento.** La fracción afectada y los resultados por departamento incluyen cabeceras y zona rural y cubren todo el país, no solo las capitales.
 
@@ -169,11 +169,30 @@ Mensaje para el documento: con 32 áreas solo se detectan efectos de al menos 1 
 | Conclusiones | 0,25 | — | Responder la pregunta: reasignación o destrucción |
 | Referencias y anexo | Sin límite | — | Tablas completas, figuras secundarias y la tabla de respuesta a los comentarios |
 
-Formato sugerido: Quarto o R Markdown, para que las cifras salgan de los scripts y se exporte a PDF o Word.
+Formato sugerido: Quarto o R Markdown (paquetes `quarto` o `rmarkdown`), para que las cifras salgan de los scripts y se exporte a PDF o Word.
 
 ---
 
 ## 4. Orden de trabajo
+
+### 4.1 Paquetes
+
+La entrega se construye con los paquetes vistos en clase (`docs/lista_de_paquetes_en_clase_r.md`):
+
+| Parte de la entrega | Paquetes |
+| --- | --- |
+| Manipulación y agregación por área | `dplyr`, `tidyr`, `lubridate` |
+| Modelo DiD, estudio de eventos, placebos | `fixest` (`feols`, `i()` para el estudio de eventos, errores agrupados por área) |
+| Wild cluster bootstrap | Programado a mano con `fixest`: un bucle que reestima el modelo cambiando al azar el signo de los residuos de cada área (pesos de Rademacher, hipótesis nula impuesta). Reemplaza a `fwildclusterboot`, que no está en la lista y salió de CRAN |
+| Tablas de resultados | `modelsummary` |
+| Gráficas (tendencias, estudio de eventos, contribuciones) | `ggplot2`, `scales`, `ggrepel` |
+| Mapas | `sf` + `geom_sf()`, `BAMMtools` (cortes de Jenks); `leaflet` en la app |
+| Documento | `quarto` o `rmarkdown` |
+| Shiny App | `shiny`, `shinydashboard`, `plotly`, `DT` |
+
+Fuera de la lista se mantienen `arrow` (lectura de los parquet de la GEIH; el panel en CSV pesa 630 MB) y `here` (rutas relativas), que ya usan los scripts 01 a 06.
+
+### 4.2 Pasos
 
 1. ~~**Decisiones metodológicas**~~ **Resuelto (29 de noviembre de 2026):** fracción afectada de 2025 como intensidad y Kaitz como alternativa; panel mensual; ponderación por ocupados de 2025; controles de la PET de 2025 × `Post` (sección 1.2). Sigue abierto qué áreas incluir (la propuesta es las 32).
 2. **Script 02:** exportar por área y mes los formales, los informales, la PET y la población ponderados, y los conteos sin ponderar (E4, E6, medidas 2 y 3). Exportar también las características de la PET de 2025 por área (controles).

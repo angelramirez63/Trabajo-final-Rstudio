@@ -13,6 +13,7 @@
 | `codigo_informalidad_stata.xlsx` | Código oficial del DANE para la informalidad (insumo del script 02) |
 | `notas_primera_entrega.xlsx` | Retroalimentación del equipo pedagógico a la primera entrega |
 | `Registro_de_cambios.md` | Cambios hechos a la documentación y su motivo |
+| `lista_de_paquetes_en_clase_r.md` | Paquetes de R vistos en clase, por clase y uso. La entrega final se construye con ellos (ver `Plan_entrega_final.md`, sección 4.1) |
 | `Plan_entrega_final.md` | Plan del documento final y matriz de respuesta a los comentarios de la presentación y de la primera entrega |
 
 ## Entregables del trabajo final

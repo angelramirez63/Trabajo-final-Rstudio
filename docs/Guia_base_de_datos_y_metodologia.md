@@ -368,7 +368,7 @@ Y_ct = α_c + γ_t + β · (FA_c × Post_t) + (Z_c,2025 × Post_t)'δ + ε_ct
 2. **Estudio de eventos.** Reemplazar `Post_t` por interacciones de `FA_c` con cada periodo, con el último trimestre de 2025 como referencia: **por trimestre en el cuerpo** del documento y **por mes en el anexo**. Se revisa si hay anticipación en diciembre de 2025, cuando se anunció el alza. El tercer trimestre de 2026 solo tiene julio y agosto. Los coeficientes antes de 2026 deben ser cercanos a cero (tendencias paralelas); lo que cambie en 2026 es el efecto.
 3. **Estacionalidad.** El comparable natural es enero-agosto de cada año; usar efectos fijos de mes del año además de año-mes, o comparar solo esos meses.
 4. **Gráfica de tendencias paralelas.** La informalidad mensual 2023-2026 de las áreas con fracción afectada alta frente a las de fracción afectada baja (corte en la mediana), con una línea en enero de 2026 (comentario P1 de la plenaria).
-5. **Pocos clústeres.** Wild cluster bootstrap (`fwildclusterboot`) y efecto mínimo detectable. Cálculo exploratorio con los cambios de 2024 y 2025: 1,6 a 1,9 puntos de informalidad por una desviación estándar más de fracción afectada (0,9 a 1,1 con el Kaitz). Se recalcula con enero–agosto en el script de modelos.
+5. **Pocos clústeres.** Wild cluster bootstrap programado a mano con `fixest` (pesos de Rademacher por área, hipótesis nula impuesta; `fwildclusterboot` no está en los paquetes de clase y salió de CRAN) y efecto mínimo detectable. Cálculo exploratorio con los cambios de 2024 y 2025: 1,6 a 1,9 puntos de informalidad por una desviación estándar más de fracción afectada (0,9 a 1,1 con el Kaitz). Se recalcula con enero–agosto en el script de modelos.
 6. **Sensibilidades.** El Kaitz como intensidad; sin ponderar; colapsado a antes y después (enero–agosto de 2026 frente a enero–agosto de 2025, 64 observaciones, robusto a la correlación serial); por departamento. **No se incluyen** sensibilidades por choques regionales (ciudades de frontera, terremoto). Agosto de 2026 se queda en la muestra: el terremoto se refleja en septiembre, que está fuera.
 
 ### 4.5 Robustez con microdatos y alternativas descartadas
@@ -387,6 +387,8 @@ Y_ct = α_c + γ_t + β · (FA_c × Post_t) + (Z_c,2025 × Post_t)'δ + ε_ct
 | Estimación de las tres medidas, placebo, estudio de eventos y wild bootstrap | Script de modelos (`fixest`) |
 | Tabla de resultados, gráfica de contribuciones de formales e informales y figura de coeficientes | Script de modelos |
 | Mapas de la fracción afectada y del cambio de la informalidad | Script de modelos o de figuras (`sf`) |
+
+**Paquetes.** Se usan los vistos en clase (`docs/lista_de_paquetes_en_clase_r.md`): `dplyr`, `tidyr` y `lubridate` para la agregación; `fixest` para el modelo, el estudio de eventos y el wild bootstrap programado a mano; `modelsummary` para las tablas; `ggplot2`, `scales` y `ggrepel` para las gráficas; `sf`, `BAMMtools` y `leaflet` para los mapas; `quarto` o `rmarkdown` para el documento; `shiny`, `shinydashboard`, `plotly` y `DT` para la app. Fuera de la lista se mantienen `arrow` y `here`, que ya usan los scripts. Detalle en `Plan_entrega_final.md`, sección 4.1.
 
 ### 4.7 Limitaciones que debemos reconocer
 

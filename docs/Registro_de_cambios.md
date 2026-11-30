@@ -4,6 +4,16 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 29 de noviembre de 2026 · Paquetes de la entrega final
+
+**Qué se decidió.** La entrega se construye con los paquetes vistos en clase (`docs/lista_de_paquetes_en_clase_r.md`). El wild cluster bootstrap se programa a mano con `fixest` en lugar de `fwildclusterboot`, que no está en la lista y salió de CRAN. Se mantienen `arrow` y `here`, que ya usan los scripts 01 a 06.
+
+**Archivos actualizados:** `Plan_entrega_final.md` (nueva sección 4.1 con la tabla de paquetes; 2.3 y 3) y `Guia_base_de_datos_y_metodologia.md` (secciones 4.4 y 4.6). Se agrega `lista_de_paquetes_en_clase_r.md` y su fila en `README_docs.md`.
+
+**Shapefile del MGN (DANE).** Se versiona el de departamentos (`data/raw/shapefiles/MGN_DPTO_POLITICO.*`, 16 MB, 33 polígonos), que cruza directo con `AREA` por `DPTO_CCDGO`. El de municipios (93 MB) queda en `.gitignore` por su tamaño.
+
+---
+
 ## 29 de noviembre de 2026 · Diseño del modelo de diferencias en diferencias
 
 **Qué se decidió.** Se cierran las decisiones metodológicas abiertas del plan:
