@@ -4,6 +4,45 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 30 de noviembre de 2026 · Ajustes del documento a la rúbrica del trabajo final
+
+Se calificó el documento con la rúbrica del enunciado: 4,28 sin la Shiny App. Se corrigió lo que bajaba la nota en cada criterio.
+
+**Qué se hizo.**
+
+- **Motivación (criterio 1):**
+  - un párrafo con tres razones: económica, social y de política. La razón de política es la negociación del mínimo de 2027, que la primera entrega tenía y el equipo pedagógico elogió;
+  - dos referencias nuevas: Maloney y Núñez Mendez (2004) y Mondragón-Vélez, Peña y Wills (2010).
+- **Datos (criterio 2):** por qué se empieza en 2023: en 2022 la GEIH no identifica 8 de las 32 áreas.
+- **Descriptivas (criterio 3):**
+  - tabla nueva en el anexo A2 con las variables del modelo en las 32 áreas (media, desviación, mínimo, cuartiles y máximo), incluidas las tasas mensuales de ocupación, empleo formal y empleo informal sobre la PET. El texto da su lectura: la fracción afectada se correlaciona −0,49 con la informalidad de 2025 y 0,63 con la edad media de la PET;
+  - el histograma del ingreso en múltiplos del mínimo vuelve, en el anexo A2;
+  - el mapa de la fracción afectada queda flotante, a 42 % de ancho, para que el cuerpo quepa en 5 páginas;
+  - en las figuras de tendencias y del estudio de eventos mensual ya no se corta la última etiqueta del eje;
+  - el estudio de eventos por trimestre tiene ahora las etiquetas en horizontal. Este cambio y el anterior se hicieron en el script 10. En `entregables/replicacion.R` también se aplicaron, pero sin commit: esa carpeta se actualiza cuando todo esté listo;
+  - los encabezados con "(%)" pasan a ", %", porque babel en español los imprimía como "( %)".
+- **Metodología (criterio 4):** por qué se pondera por los ocupados de 2025 y la fórmula del efecto mínimo detectable ((1,96 + 0,84) × error estándar). La sección se acortó para que el cuerpo quepa en 5 páginas:
+  - la definición de la fracción afectada pasa al texto;
+  - la descomposición queda dentro del párrafo del modelo;
+  - salen las 999 repeticiones del *bootstrap*, el placebo del Kaitz (está en resultados) y las regiones de menor intensidad.
+- **Resultados (criterio 5):**
+  - se citan las figuras de la dispersión, del mapa del cambio y del estudio de eventos mensual, que antes no se citaban;
+  - "aumento" → "aumento significativo" (la versión por departamentos da +0,85 con p = 0,08);
+  - se explica el Kaitz negativo y significativo: su placebo de 2024 da lo mismo;
+  - en las conclusiones, el efecto mínimo detectable exacto y una frase sobre la negociación de 2027.
+- **Referencias y replicación (criterio 6):**
+  - sección "Código y replicación", de tres líneas, que menciona `fixest` sin citarlo. No se citan R ni los paquetes;
+  - se quitó Bertrand, Duflo y Mullainathan (2004), que no se citaba en el texto;
+  - los autos del Consejo de Estado (12 de febrero y julio de 2026) y los *Diario Oficial* de los decretos 1470 y 159. Del auto de julio no se da el día ni el radicado, porque solo aparecen en la prensa.
+- **Retroalimentación (criterio 7):** la tabla A1 de la primera entrega incluye ahora el subpunto "media de los formales frente a la parte baja" y los autos.
+- **Forma:** en el anexo, cada título queda en la misma página que su tabla o figura (figuras fijas y `\needspace` antes de cada título).
+
+**Ojo.**
+
+- La sección "Código y replicación" no menciona la Shiny App, porque todavía no existe; cuando esté, hay que agregar una frase.
+
+---
+
 ## 30 de noviembre de 2026 · Carpeta de entregables y script de replicación autocontenido
 
 **Qué se hizo.**

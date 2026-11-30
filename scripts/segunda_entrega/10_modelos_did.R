@@ -231,7 +231,8 @@ g_tendencias <- ggplot(tendencias, aes(fecha, tasa, color = grupo)) +
   geom_point(size = 0.8) +
   scale_color_manual(values = c("Fracción afectada alta" = "#d62728",
                                 "Fracción afectada baja" = "#1f77b4")) +
-  scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y") +
+  scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y",
+               limits = as.Date(c("2023-01-01", "2026-08-01")), expand = expansion(mult = 0.01)) +
   scale_y_continuous(labels = label_number(suffix = " %", decimal.mark = ",")) +
   labs(x = NULL, y = "Tasa de informalidad", color = NULL,
        caption = paste0(fuente, "\nCada grupo reúne 16 áreas (corte en la mediana de la fracción ",
@@ -284,12 +285,14 @@ nota_eventos <- paste0("Diferencia entre un área del percentil 75 y una del per
 g_ev_trim <- grafico_eventos(ev_trim, periodo,
                              paste0(nota_eventos, "Referencia: cuarto trimestre de 2025. ",
                                     "El tercer trimestre de 2026 solo tiene julio y agosto.")) +
-  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7))
+  scale_x_discrete(labels = function(x) sub("^(\\d{4})T(\\d)$", "T\\2\n\\1", x)) +
+  theme(axis.text.x = element_text(size = 7))
 guardar_figura(g_ev_trim, "10_estudio_eventos_trimestral.png")
 
 g_ev_mes <- grafico_eventos(mutate(ev_mes, fecha = as.Date(paste0(periodo, "-01"))), fecha,
                             paste0(nota_eventos, "Referencia: noviembre de 2025.")) +
-  scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y")
+  scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y",
+               limits = as.Date(c("2023-01-01", "2026-08-01")), expand = expansion(mult = 0.01))
 guardar_figura(g_ev_mes, "10_estudio_eventos_mensual.png")
 
 #========================= CONTRIBUCIONES (BARRAS) ===========================#
