@@ -36,7 +36,8 @@ Resultados generados por los scripts 04 a 08 (las figuras, por el 04, el 07 y el
 - `09_poblacion_por_area_2025.csv`: población, PET, ocupados, formales, informales y encuestados por área en 2025 (anexo A3; script 09).
 - `09_flujo_datos.csv`: registros en cada paso, de los microdatos al panel de área y mes (script 09).
 - `10_resultados_principales.csv`: efecto de las tres medidas, con y sin controles: coeficiente, error, efecto por rango intercuartil, intervalo, p-valor agrupado y de *wild bootstrap*, y efecto mínimo detectable (script 10).
-- `10_robustez.csv`, `10_estudio_eventos.csv` y `10_cambio_por_area.csv`: placebos y sensibilidades, coeficientes del estudio de eventos y cambio de la informalidad por área (script 10).
+- `10_robustez.csv`, `10_estudio_eventos.csv` y `10_cambio_por_area.csv`: placebos, sensibilidades y alternativas descartadas (Kaitz con la media y panel trimestral), coeficientes del estudio de eventos y cambio de la informalidad por área (script 10).
+- `10_kaitz_media.csv`: compara el Kaitz con la mediana y con la media entre las 32 áreas (mínimo, máximo, coeficiente de variación, áreas que valen 1, rango intercuartil y correlación con la informalidad de 2025). Da las cifras de la tabla de alternativas del documento (script 10).
 - `outputs/modelos/10_modelos_principales.rds`: los 14 modelos principales (objetos de `fixest`), para la Shiny App.
 - `alza_minimo_nominal_real.csv`: alza nominal y real del salario mínimo en 2023-2026 y acumulado 2023-2025 (script 06). Pesos corrientes; el real descuenta la inflación del año anterior (dic/dic, columna `alza_real_pct`) o el promedio de enero-agosto (`alza_real_prom_ene_ago_pct`). En la fila acumulada, la inflación es la de diciembre de 2021 a diciembre de 2024 (la de los años previos a cada alza). Fuente: decretos del salario mínimo e IPC total nacional del DANE.
 

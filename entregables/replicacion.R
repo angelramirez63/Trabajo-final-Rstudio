@@ -65,7 +65,7 @@
 #   4. Estadísticas descriptivas (nacional y 32 áreas)
 #   5. Intensidad del tratamiento por área (fracción afectada y Kaitz) y mapas
 #   6. Panel de área y mes para los modelos
-#   7. Diferencias en diferencias, estudio de eventos y robustez
+#   7. Diferencias en diferencias, estudio de eventos, robustez y alternativas
 
 #============================== PARÁMETROS ===================================#
 
@@ -502,7 +502,12 @@ if (construir_desde_microdatos) {
       if (!file.exists(ruta_archivo)) return(message(archivo, ": no está en datos/ para comparar"))
       igual <- isTRUE(all.equal(as.data.frame(nueva), as.data.frame(read_parquet(ruta_archivo)),
                                 check.attributes = FALSE))
-      message(archivo, if (igual) ": idéntica a la de datos/" else ": DIFERENTE de la de datos/")
+      if (igual) {
+        message(archivo, ": idéntica a la de datos/")
+      } else {
+        warning(archivo, ": DIFERENTE de la de datos/. Las secciones siguientes usan la ",
+                "reconstruida; revise los microdatos.", call. = FALSE)
+      }
     }
     comparar(GEIH, "geih_panel_2022_2026.parquet")
     comparar(EI, "geih_informalidad_2022_2026.parquet")
@@ -750,7 +755,9 @@ seccion("4. Estadísticas descriptivas", {
                    hjust = c(1.05, 1.05, -0.05))
 
   g2 <- ggplot(histo, aes(x = n_minimos, weight = FEX_C18, fill = anio)) +
-    geom_histogram(aes(y = after_stat(100 * count / sum(count))), binwidth = 0.05,
+    # density * width es la proporción de cada barra dentro de su panel (cada
+    # año suma 100 %); count / sum(count) dividiría por el total de los dos años
+    geom_histogram(aes(y = after_stat(100 * density * width)), binwidth = 0.05,
                    center = 0, show.legend = FALSE) +
     geom_vline(data = marcas, aes(xintercept = x), linetype = "dashed", color = "grey30") +
     geom_text(data = marcas, aes(x = x, y = Inf, label = etiqueta, hjust = hjust),
@@ -782,7 +789,7 @@ seccion("4. Estadísticas descriptivas", {
 #   - outputs/tablas/08_intensidad_por_area.csv
 #   - outputs/tablas/08_ingreso_minimo_2025.csv (cifras del texto)
 #   - outputs/figuras/08_mapa_fraccion_afectada.png (figura 2)
-#   - outputs/figuras/08_mapa_kaitz.png (anexo)
+#   - outputs/figuras/08_mapa_kaitz.png (figura 5, anexo)
 
 # Geometrías de los mapas: cada área se pinta sobre el departamento de su
 # capital (AREA coincide con el código DANE del departamento). Cundinamarca
@@ -1117,14 +1124,20 @@ seccion("6. Panel de área y mes", {
 # intensidad: lo que cambió de más un área del percentil 75 frente a una del
 # percentil 25. Produce:
 #   - outputs/tablas/10_resultados_principales.csv (tabla 2)
-#   - outputs/tablas/10_robustez.csv, 10_estudio_eventos.csv y 10_cambio_por_area.csv
+#   - outputs/tablas/10_robustez.csv (tabla 7, anexo; incluye las alternativas
+#     de la tabla 8: Kaitz con la media y panel trimestral)
+#   - outputs/tablas/10_kaitz_media.csv (comparación de los dos Kaitz, tabla 8)
+#   - outputs/tablas/10_estudio_eventos.csv y 10_cambio_por_area.csv
 #   - outputs/modelos/10_modelos_principales.rds
-#   - outputs/figuras/10_estudio_eventos_trimestral.png (figura 3) y, para el
-#     anexo, 10_tendencias_fa_alta_baja.png, 10_estudio_eventos_mensual.png,
-#     10_contribuciones.png, 10_dispersion_fa_cambio.png y
-#     10_mapa_cambio_informalidad.png
-# Las tablas de la sección 6 se leen de outputs/tablas: así esta sección
-# puede volver a correrse sola si las anteriores ya se corrieron.
+#   - outputs/figuras/10_estudio_eventos_trimestral.png (figura 3)
+#   - Para el anexo: 10_tendencias_fa_alta_baja.png (figura 6),
+#     10_estudio_eventos_mensual.png (figura 7), 10_contribuciones.png
+#     (figura 8), 10_dispersion_fa_cambio.png (figura 9) y
+#     10_mapa_cambio_informalidad.png (figura 10)
+# El panel y los controles se leen de las tablas que guarda la sección 6.
+# Las partes de esta sección dependen entre sí (7b usa los resultados de 7a)
+# y la versión con microdatos de 7c usa la base de personas de la sección 2,
+# así que la sección 7 se corre después de las anteriores, en la misma sesión.
 
 controles <- c("informalidad_2025", "edad_media_pet", "prop_hombres_pet",
                "prop_media_pet", "prop_superior_pet")
@@ -1411,16 +1424,44 @@ seccion("7b. Tendencias, estudio de eventos, contribuciones y cambio por área",
   guardar_mapa(g_mapa_cambio, "10_mapa_cambio_informalidad.png")
 })
 
-seccion("7c. Placebos y sensibilidades", {
+seccion("7c. Placebos, sensibilidades y alternativas", {
+
+  # Kaitz con la media (alternativa descartada, tabla 8 del documento): mínimo
+  # de 2025 sobre el ingreso laboral medio de 2025 de los ocupados con ingreso
+  # positivo. La media usa todos los ingresos, sin tratar atípicos
+  kaitz_media <- personas |>
+    filter(ANIO == 2025, !is.na(AREA), OCI %in% "Ocupado", !is.na(INGLABO), INGLABO > 0) |>
+    group_by(AREA) |>
+    summarise(kaitz_media = minimo_2025 / weighted.mean(INGLABO, FEX_C18), .groups = "drop")
+  riq_kaitz_media <- unname(diff(quantile(kaitz_media$kaitz_media, c(0.25, 0.75))))
+  panel <- panel |>
+    select(-any_of(c("kaitz_media", "kaitz_media_post"))) |>    # por si la sección se repite
+    left_join(kaitz_media, by = "AREA") |>
+    mutate(kaitz_media_post = kaitz_media * post)
+
+  # Comparación de los dos Kaitz: cuánto varían entre áreas y cuánto se
+  # correlacionan con la informalidad de 2025
+  caract_kaitz <- left_join(caract, kaitz_media, by = "AREA")
+  describir_kaitz <- function(x, medida) {
+    tibble(medida, minimo = min(x), maximo = max(x), coef_variacion = sd(x) / mean(x),
+           areas_igual_a_1 = sum(x == 1),
+           rango_intercuartil = unname(diff(quantile(x, c(0.25, 0.75)))),
+           correlacion_informalidad_2025 = cor(x, caract_kaitz$informalidad_2025))
+  }
+  comparacion_kaitz <- bind_rows(describir_kaitz(caract_kaitz$kaitz, "Mínimo / mediana"),
+                                 describir_kaitz(caract_kaitz$kaitz_media, "Mínimo / media"))
+  print(comparacion_kaitz, width = Inf)
+  guardar_tabla(comparacion_kaitz, "10_kaitz_media.csv")
 
   # Placebo: se finge que el alza fue en enero de 2024 o de 2025. Se usan los
   # meses antes del año placebo y enero-agosto de ese año, igual que en 2026
   placebo <- function(anio) {
     panel |>
       filter(ANIO < anio | (ANIO == anio & MES <= 8)) |>
-      mutate(post       = as.integer(ANIO == anio),
-             fa_post    = fraccion_afectada * post,
-             kaitz_post = kaitz * post,
+      mutate(post             = as.integer(ANIO == anio),
+             fa_post          = fraccion_afectada * post,
+             kaitz_post       = kaitz * post,
+             kaitz_media_post = kaitz_media * post,
              across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
   }
 
@@ -1488,6 +1529,32 @@ seccion("7c. Placebos y sensibilidades", {
                          fe = "AREA + fecha + P3271 + edad + educ", bootstrap = FALSE))
   }
   rm(micro)
+
+  # Alternativas descartadas (tabla 8 del documento): el Kaitz con la media y
+  # su placebo de 2024, y el panel trimestral
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Kaitz con la media", estimar(panel, "tasa_informalidad", "kaitz_media_post", cc,
+                                               escala = riq_kaitz_media, bootstrap = FALSE))
+    agregar_fila("Placebo 2024 (Kaitz con la media)",
+                 estimar(placebo(2024), "tasa_informalidad", "kaitz_media_post", cc,
+                         escala = riq_kaitz_media, bootstrap = FALSE))
+  }
+
+  # Panel trimestral: totales de cada área y trimestre, 32 áreas x 15
+  # trimestres (el tercero de 2026 solo tiene julio y agosto)
+  panel_trimestral <- panel |>
+    group_by(AREA, ANIO, trimestre) |>
+    summarise(informales = sum(informales), formales = sum(formales), .groups = "drop") |>
+    mutate(tasa_informalidad = 100 * informales / (informales + formales),
+           post = as.integer(ANIO >= 2026)) |>
+    left_join(caract, by = "AREA") |>
+    mutate(fa_post = fraccion_afectada * post,
+           across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Panel trimestral", estimar(panel_trimestral, "tasa_informalidad",
+                                             con_controles = cc, fe = "AREA + trimestre",
+                                             bootstrap = FALSE))
+  }
 
   tabla_robustez <- bind_rows(robustez)
   print(tabla_robustez |> select(especificacion, controles, efecto, error, p_cluster, observaciones),

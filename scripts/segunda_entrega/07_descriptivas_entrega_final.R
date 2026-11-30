@@ -171,7 +171,9 @@ marcas <- tibble(anio = factor(c(2025, 2026, 2026)),
                  hjust = c(1.05, 1.05, -0.05))   # texto a la izquierda o a la derecha de la línea
 
 g2 <- ggplot(histo, aes(x = n_minimos, weight = FEX_C18, fill = anio)) +
-  geom_histogram(aes(y = after_stat(100 * count / sum(count))), binwidth = 0.05,
+  # density * width es la proporción de cada barra dentro de su panel (cada
+  # año suma 100 %); count / sum(count) dividiría por el total de los dos años
+  geom_histogram(aes(y = after_stat(100 * density * width)), binwidth = 0.05,
                  center = 0, show.legend = FALSE) +
   geom_vline(data = marcas, aes(xintercept = x), linetype = "dashed", color = "grey30") +
   geom_text(data = marcas, aes(x = x, y = Inf, label = etiqueta, hjust = hjust),

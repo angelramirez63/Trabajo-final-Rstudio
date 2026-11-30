@@ -4,6 +4,32 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 30 de noviembre de 2026 · Revisión del script final: histograma y comentarios
+
+**Por qué.** En la revisión de `entregables/replicacion.R` apareció un error en la figura 4 (anexo) y algunos comentarios imprecisos.
+
+**Qué se hizo.**
+
+- **Histograma del ingreso (figura 4):** el eje mostraba más o menos la mitad de los porcentajes. `after_stat(100 * count / sum(count))` dividía por el total de los dos años, no por el de cada panel, así que 2025 y 2026 sumaban cerca de 50 % cada uno, aunque la nota decía "cada panel suma 100 %". Ahora usa `after_stat(100 * density * width)`, que calcula la proporción dentro de cada panel. Por ejemplo, la barra del mínimo de 2025 pasa de 8,6 % a 17 %. Se corrigió en el script 07 y en la sección 4 de `replicacion.R`. Ninguna cifra del texto venía de la figura, así que no cambia nada más.
+- **Comentarios de `replicacion.R`:**
+  - el encabezado de la sección 5 numera el mapa de Kaitz (figura 5);
+  - el de la sección 7 numera la tabla 7 y las figuras 6 a 10;
+  - se corrigió la frase que decía que la sección 7 podía correrse sola: 7b usa los resultados de 7a y la versión con microdatos usa la base de personas.
+- **Comparación de bases en la sección 2a:** si las bases reconstruidas difieren de las de `datos/`, ahora lanza un `warning()` y no solo un mensaje.
+
+- **Alternativas de la tabla 8 que no salían de ningún código:**
+  - el script 10 y la sección 7c de `replicacion.R` estiman ahora el Kaitz con la media (mínimo de 2025 sobre el ingreso laboral medio, con su placebo de 2024) y el panel trimestral (32 áreas × 15 trimestres, efectos fijos de área y de trimestre);
+  - las seis filas nuevas van al final de `10_robustez.csv` y de la tabla 7;
+  - `10_kaitz_media.csv` compara los dos Kaitz, y la tabla 8 toma de ahí sus cifras (coeficiente de variación de 0,15 frente a 0,12; correlación con la informalidad de 0,78 frente a 0,69; 11 áreas en 1). Confirman lo que decía el texto: el placebo de 2024 con la media falla (−1,00, p = 0,003, sin controles), y el panel trimestral da −0,27 y −1,60 frente a −0,17 y −1,55 del mensual.
+
+**Verificación.**
+
+- La lectura de los microdatos en CSV (separador `;` y coma decimal, como los publica el DANE), que no se había probado, da exactamente la misma unión que el parquet en marzo de 2025 y agosto de 2026.
+- Al correr de nuevo el 07 solo cambia el histograma.
+- El documento sigue con el cuerpo en 5 páginas. Con las filas nuevas de la tabla 7, el anexo pasa a 15 páginas: la tabla 7 tiene anchos de columna fijos y A7 y A8 empiezan cada uno en su propia página, para que no se partan las tablas.
+
+---
+
 ## 30 de noviembre de 2026 · `replicacion.R` con todo el tratamiento de los datos
 
 **Por qué.** El documento citaba scripts que no se entregan ("script 02", "Script 10") y `replicacion.R` empezaba en las bases ya procesadas, así que la unión de los módulos y el algoritmo de informalidad no estaban en lo entregado. Lo que se evalúa es todo el tratamiento de los datos.

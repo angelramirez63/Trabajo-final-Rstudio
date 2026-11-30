@@ -20,12 +20,15 @@
 #   - Placebos de 2024 y 2025.
 #   - Sensibilidades: Kaitz, sin ponderar, colapsado a antes y después,
 #     departamentos y microdatos.
+#   - Alternativas descartadas: Kaitz con la media (y su placebo de 2024) y
+#     panel trimestral.
 # El efecto se reporta para una diferencia de un rango intercuartil de la
 # intensidad: lo que cambió de más un área del percentil 75 frente a una del
 # percentil 25.
 # Produce:
 #   - outputs/tablas/10_resultados_principales.csv
 #   - outputs/tablas/10_robustez.csv
+#   - outputs/tablas/10_kaitz_media.csv
 #   - outputs/tablas/10_estudio_eventos.csv
 #   - outputs/tablas/10_cambio_por_area.csv
 #   - outputs/modelos/10_modelos_principales.rds
@@ -376,6 +379,42 @@ ggsave(file.path(ruta, "outputs", "figuras", "10_mapa_cambio_informalidad.png"),
 
 #========================= PLACEBOS Y SENSIBILIDADES =========================#
 
+# Ocupados de las 32 áreas desde 2023 (microdatos): sirven para el Kaitz con
+# la media y para la versión con microdatos
+GEIH <- read_parquet(
+  file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"),
+  col_select = c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "ORDEN", "FEX_C18",
+                 "AREA", "OCI", "P3271", "P6040", "P3042", "INGLABO")) |>
+  filter(ANIO >= 2023, !is.na(AREA), OCI %in% "Ocupado")
+EI <- read_parquet(file.path(ruta, "data", "procesada", "geih_informalidad_2022_2026.parquet")) |>
+  filter(ANIO >= 2023)
+
+# Kaitz con la media (alternativa descartada, tabla 8 del documento): mínimo
+# de 2025 sobre el ingreso laboral medio de 2025 de los ocupados con ingreso
+# positivo. La media usa todos los ingresos, sin tratar atípicos
+kaitz_media <- GEIH |>
+  filter(ANIO == 2025, !is.na(INGLABO), INGLABO > 0) |>
+  group_by(AREA) |>
+  summarise(kaitz_media = 1423500 / weighted.mean(INGLABO, FEX_C18), .groups = "drop")
+riq_kaitz_media <- unname(diff(quantile(kaitz_media$kaitz_media, c(0.25, 0.75))))
+panel <- panel |>
+  left_join(kaitz_media, by = "AREA") |>
+  mutate(kaitz_media_post = kaitz_media * post)
+
+# Comparación de los dos Kaitz: cuánto varían entre áreas y cuánto se
+# correlacionan con la informalidad de 2025
+caract_kaitz <- left_join(caract, kaitz_media, by = "AREA")
+describir_kaitz <- function(x, medida) {
+  tibble(medida, minimo = min(x), maximo = max(x), coef_variacion = sd(x) / mean(x),
+         areas_igual_a_1 = sum(x == 1),
+         rango_intercuartil = unname(diff(quantile(x, c(0.25, 0.75)))),
+         correlacion_informalidad_2025 = cor(x, caract_kaitz$informalidad_2025))
+}
+comparacion_kaitz <- bind_rows(describir_kaitz(caract_kaitz$kaitz, "Mínimo / mediana"),
+                               describir_kaitz(caract_kaitz$kaitz_media, "Mínimo / media"))
+print(comparacion_kaitz, width = Inf)
+guardar_tabla(comparacion_kaitz, "10_kaitz_media.csv")
+
 # Placebo: se finge que el alza fue en enero de 2024 o de 2025. Se usan los
 # meses antes del año placebo y enero-agosto de ese año, igual que en 2026
 placebo <- function(anio) {
@@ -384,6 +423,7 @@ placebo <- function(anio) {
     mutate(post = as.integer(ANIO == anio),
            fa_post    = fraccion_afectada * post,
            kaitz_post = kaitz * post,
+           kaitz_media_post = kaitz_media * post,
            across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
 }
 
@@ -439,13 +479,6 @@ for (cc in c(FALSE, TRUE)) {
 # Microdatos: probabilidad de ser informal (x 100) de cada ocupado de las 32
 # áreas, ponderada con FEX_C18, con controles individuales (sexo, edad y
 # educación) como efectos fijos. La intensidad sigue variando en 32 áreas
-GEIH <- read_parquet(
-  file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"),
-  col_select = c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "ORDEN", "FEX_C18",
-                 "AREA", "OCI", "P3271", "P6040", "P3042")) |>
-  filter(ANIO >= 2023, !is.na(AREA), OCI %in% "Ocupado")
-EI <- read_parquet(file.path(ruta, "data", "procesada", "geih_informalidad_2022_2026.parquet")) |>
-  filter(ANIO >= 2023)
 micro <- GEIH |>
   left_join(EI, by = c("DIRECTORIO", "SECUENCIA_P", "ORDEN", "ANIO", "MES"),
             relationship = "one-to-one") |>
@@ -464,6 +497,31 @@ for (cc in c(FALSE, TRUE)) {
                        fe = "AREA + fecha + P3271 + edad + educ", bootstrap = FALSE))
 }
 rm(micro)
+
+# Alternativas descartadas (tabla 8 del documento): el Kaitz con la media y su
+# placebo de 2024, y el panel trimestral
+for (cc in c(FALSE, TRUE)) {
+  agregar_fila("Kaitz con la media", estimar(panel, "tasa_informalidad", "kaitz_media_post", cc,
+                                             escala = riq_kaitz_media, bootstrap = FALSE))
+  agregar_fila("Placebo 2024 (Kaitz con la media)",
+               estimar(placebo(2024), "tasa_informalidad", "kaitz_media_post", cc,
+                       escala = riq_kaitz_media, bootstrap = FALSE))
+}
+
+# Panel trimestral: totales de cada área y trimestre, 32 áreas x 15 trimestres
+# (el tercero de 2026 solo tiene julio y agosto)
+panel_trimestral <- panel |>
+  group_by(AREA, ANIO, trimestre) |>
+  summarise(informales = sum(informales), formales = sum(formales), .groups = "drop") |>
+  mutate(tasa_informalidad = 100 * informales / (informales + formales),
+         post = as.integer(ANIO >= 2026)) |>
+  left_join(caract, by = "AREA") |>
+  mutate(fa_post = fraccion_afectada * post,
+         across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+for (cc in c(FALSE, TRUE)) {
+  agregar_fila("Panel trimestral", estimar(panel_trimestral, "tasa_informalidad", con_controles = cc,
+                                           fe = "AREA + trimestre", bootstrap = FALSE))
+}
 
 tabla_robustez <- bind_rows(robustez)
 print(tabla_robustez |> select(especificacion, controles, efecto, error, p_cluster, observaciones),

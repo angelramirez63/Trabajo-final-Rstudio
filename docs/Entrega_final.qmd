@@ -72,6 +72,8 @@ fmt <- function(x, d = 1) {
 # de fracción afectada
 res <- read.csv(here("outputs", "tablas", "10_resultados_principales.csv"))
 rob <- read.csv(here("outputs", "tablas", "10_robustez.csv"))
+# Kaitz con la mediana (fila 1) y con la media (fila 2), para la tabla de alternativas
+km <- read.csv(here("outputs", "tablas", "10_kaitz_media.csv"))
 eventos <- read.csv(here("outputs", "tablas", "10_estudio_eventos.csv"))
 # Cómo se reporta el mínimo en el ingreso de 2025, 32 áreas (script 08)
 ing <- read.csv(here("outputs", "tablas", "08_ingreso_minimo_2025.csv"))
@@ -401,13 +403,14 @@ En diciembre de 2025, cuando se anunció el alza, el coeficiente es de `r fmt(ev
 ![Cambio de la informalidad por área, enero-agosto de 2026 frente a enero-agosto de 2025](../outputs/figuras/10_mapa_cambio_informalidad.png){#fig-mapa-cambio width=70% fig-pos="H"}
 
 
-\needspace{0.35\textheight}
+\needspace{0.55\textheight}
 
 ## A7. Robustez {.unnumbered}
 
 ```{r}
 #| label: tbl-robustez
 #| tbl-cap: "Robustez del efecto sobre la tasa de informalidad (puntos, rango intercuartil de la intensidad)"
+#| tbl-colwidths: [26, 26, 6, 26, 6, 10]
 rob |>
   mutate(efecto = paste0(fmt(efecto, 2), " [", fmt(ic_inferior, 2), "; ", fmt(ic_superior, 2), "]"),
          p = fmt(p_cluster, 2)) |>
@@ -420,10 +423,10 @@ rob |>
   kable(align = "lrrrrr")
 ```
 
-*Nota:* intervalos de 95 % y p-valores con errores agrupados por área (por departamento en la versión departamental). Los placebos ubican el alza en enero del año indicado y usan los meses anteriores y enero-agosto de ese año. Con el Kaitz, el efecto es el de un rango intercuartil del índice (`r fmt(diff(quantile(intens$kaitz, c(0.25, 0.75))), 3)`). Colapsado: 32 áreas en enero-agosto de 2025 y de 2026. Departamentos: 33 departamentos con cabeceras y zona rural. Microdatos: probabilidad de ser informal de cada ocupado, con efectos fijos de sexo, edad y educación. `replicacion.R`, sección 7.
+*Nota:* intervalos de 95 % y p-valores con errores agrupados por área (por departamento en la versión departamental). Los placebos ubican el alza en enero del año indicado y usan los meses anteriores y enero-agosto de ese año. Con el Kaitz, el efecto es el de un rango intercuartil del índice (`r fmt(diff(quantile(intens$kaitz, c(0.25, 0.75))), 3)`). Colapsado: 32 áreas en enero-agosto de 2025 y de 2026. Departamentos: 33 departamentos con cabeceras y zona rural. Microdatos: probabilidad de ser informal de cada ocupado, con efectos fijos de sexo, edad y educación. Las tres últimas filas son alternativas descartadas (anexo A8): el Kaitz con la media usa el ingreso laboral medio de 2025 (rango intercuartil de `r fmt(km$rango_intercuartil[2], 3)`) y el panel trimestral, 32 áreas en 15 trimestres con efectos fijos de área y de trimestre. `replicacion.R`, sección 7.
 
 
-\needspace{0.35\textheight}
+\newpage
 
 ## A8. Alternativas consideradas {.unnumbered}
 
@@ -434,10 +437,10 @@ rob |>
 tribble(
   ~Alternativa, ~`Por qué no es la principal`,
   "Antes y después nacional", "No tiene contrafactual: mezcla el alza con la coyuntura de 2026. Queda como contexto",
-  "Kaitz (mínimo / mediana)", "Casi no varía (11 áreas valen exactamente 1) y falla el placebo de 2024. Se reporta como alternativa",
-  "Kaitz con la media", "Varía más, pero se correlaciona aún más con la informalidad y el placebo falla igual",
+  "Kaitz (mínimo / mediana)", paste0("Casi no varía (", km$areas_igual_a_1[1], " áreas valen exactamente 1) y falla el placebo de 2024. Se reporta como alternativa"),
+  "Kaitz con la media", paste0("Varía más (coeficiente de variación de ", fmt(km$coef_variacion[2], 2), " frente a ", fmt(km$coef_variacion[1], 2), "), pero se correlaciona aún más con la informalidad (", fmt(km$correlacion_informalidad_2025[2], 2), " frente a ", fmt(km$correlacion_informalidad_2025[1], 2), ") y el placebo de 2024 falla igual (anexo A7)"),
   "Intensidad binaria (alta o baja)", "Pierde información y depende del punto de corte. Solo se usa en la gráfica de tendencias",
-  "Panel trimestral", "Da casi el mismo efecto con menos filas y deja un trimestre incompleto en 2026. Solo agrupa el estudio de eventos",
+  "Panel trimestral", "Da casi el mismo efecto (anexo A7) con menos filas y deja un trimestre incompleto en 2026. Solo agrupa el estudio de eventos",
   "Controles de los ocupados mes a mes", "Pueden estar afectados por el alza (malos controles). Se usan características de la PET de 2025",
   "Regresión individual con microdatos", "No suma variación del tratamiento, que sigue siendo de 32 áreas. Queda como robustez"
 ) |>
