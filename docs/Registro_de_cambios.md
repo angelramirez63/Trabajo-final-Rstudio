@@ -4,6 +4,42 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 29 de noviembre de 2026 · Plan de la entrega final y matriz de retroalimentación
+
+**Qué se agregó.** `docs/Plan_entrega_final.md` y su fila en `docs/README_docs.md`. No se tocó ningún otro archivo.
+
+**Por qué.** El criterio 7 de la rúbrica (incorporación de la retroalimentación, 15 %) exige mostrar cómo se respondió a cada comentario. El plan reúne los comentarios de la presentación (plenaria: gráfica de diferencias en diferencias y de tendencias paralelas; equipo pedagógico: mapas, controles, hilo de la historia, uso de los datos, 32 ciudades y datos de población) y los de la primera entrega (`notas_primera_entrega.xlsx`). A cada uno le asigna una acción, una sección del documento y sus dependencias. También deja la estructura del documento y el orden de trabajo.
+
+**Decisión del mismo día: la pregunta se acota a la informalidad.** El ingreso laboral deja de ser un resultado y solo se usa para construir el Kaitz. La informalidad se descompone para saber si el cambio viene de menos empleo formal o de más empleo informal. Hay tres medidas, que además sirven como alternativas metodológicas para el criterio 4 de la rúbrica:
+
+1. La tasa de informalidad.
+2. La descomposición en logaritmos: `β[ln(I/F)] = β[ln I] − β[ln F]`.
+3. Las tasas de empleo formal e informal sobre la PET: `β[ocupación] = β[formal] + β[informal]`. Esta medida distingue entre reasignación y destrucción de empleo.
+
+Con esto quedan resueltos E3 (hilo de la historia) y PE1 (pregunta amplia), y el script 03 de deflactación deja de ser necesario. Se aclara que la GEIH no sigue a las personas, así que solo se observan cambios netos.
+
+**Guía actualizada para que coincida con el plan** (`Guia_base_de_datos_y_metodologia.md`):
+
+- **Sección 0:** pregunta acotada, hipótesis, script 03 marcado como "ya no es necesario" y script 06 en la tabla de estado.
+- **Sección 2.3:** el ingreso solo se usa para el Kaitz y las figuras descriptivas; se precisa el alcance de los ingresos atípicos.
+- **Sección 4.1:** una hipótesis principal más la descomposición; se eliminan H2 y H3.
+- **Sección 4.3:** las tres medidas del resultado y la descripción de los controles.
+- **Sección 4.4:** se agregan la gráfica de tendencias, el wild bootstrap y las sensibilidades.
+- **Sección 4.5:** cambia de "Resultados individuales (ingreso)" a "Robustez con microdatos y alternativas descartadas".
+- **Sección 4.6:** pendientes sin el script 03.
+- **Sección 4.7:** el tratamiento de la incertidumbre jurídica y la limitación de "cambios netos".
+- **Sección 5:** decisiones 7 (resuelta) y 8 (controles).
+- **Sección 6:** se agregan el plan y la tabla del script 06.
+
+**README actualizados:**
+
+- **`README.md`:** pregunta acotada, el IPC solo para el alza real y la canasta, el script 03 como "ya no es necesario" y el script 06 en la tabla de estado.
+- **`scripts/README_scripts.md`:** el script 03 no se va a crear y se conserva su número; el paso 7 menciona la descomposición.
+
+**Pendiente.** Sigue abierta la lista de controles (E2).
+
+---
+
 ## 18 de noviembre de 2026 · Tabla del alza nominal y real del salario mínimo
 
 **Qué se agregó.** `scripts/06_alza_real_minimo.R` y su salida `outputs/tablas/alza_minimo_nominal_real.csv`. También se actualizaron `scripts/README_scripts.md` (script 06, paquete `readxl`, nota de `smmlv` en tres scripts) y `outputs/README_outputs.md` (descripción de la tabla). No se tocó ningún otro archivo.
