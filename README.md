@@ -31,8 +31,8 @@ Trabajo-final-Rstudio
 │   │   ├── 05_cifras_presentacion.R
 │   │   └── 06_alza_real_minimo.R
 │   └── segunda_entrega      <- Entrega final (07 a 10: análisis; 11: arma la carpeta de entregables)
-├── entregables              <- Lo único que se entrega: replicacion.R (autocontenido), Entrega_final.pdf,
-│                               datos/ y, más adelante, la Shiny App (el PDF y los datos los copia el script 11)
+├── entregables              <- Lo único que se entrega: replicacion.R (autocontenido), Entrega_final.pdf
+│                               y, más adelante, la Shiny App (el PDF lo copia el script 11; los datos no se entregan)
 ├── outputs
 │   ├── figuras              <- Gráficos .png (01 a 05: primera entrega; 07: entrega final)
 │   └── tablas               <- Tablas .csv

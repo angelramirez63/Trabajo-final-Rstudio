@@ -46,22 +46,18 @@ Para las rutas se usa `here`. Los modelos usan `fixest` (diferencias en diferenc
 10. **`10_modelos_did.R`**: diferencias en diferencias con intensidad continua (`fixest`): efectos fijos de área y de mes, ponderado por los ocupados de 2025, errores agrupados por área. Estima las tres medidas con y sin controles, con p-valores de *wild cluster bootstrap* (999 repeticiones, pesos de Rademacher, nula impuesta) y el efecto mínimo detectable. Hace la gráfica de tendencias, el estudio de eventos por trimestre y por mes, los placebos de 2024 y 2025 y las sensibilidades (Kaitz, sin ponderar, colapsado, departamentos y microdatos), la gráfica de contribuciones, la dispersión de la fracción afectada contra el cambio y el mapa del cambio. Tarda unos 6 minutos. Debe correrse después de los scripts 08 y 09.
 11. **`11_armar_entregables.R`**: arma lo que se entrega sin el repositorio. Es opcional en `00_replicacion.R` (`armar_entregables <- TRUE`).
     - Llena la carpeta `entregables/`. La comprime en `entregables_G8.zip` solo con `crear_zip <- TRUE`, que se activa cuando esté la Shiny App.
-    - Copia `docs/Entrega_final.pdf` y, en `datos/`:
-      - el panel de la GEIH, con solo las 15 variables que se usan;
-      - la informalidad del DANE;
-      - el IPC;
-      - el shapefile de departamentos.
+    - Copia `docs/Entrega_final.pdf`. Los datos no se entregan.
     - Debe correrse después de generar el PDF.
 
 ### `entregables/`
 
-Es lo único que se entrega: `replicacion.R`, `Entrega_final.pdf`, `datos/` y, más adelante, la Shiny App.
+Es lo único que se entrega: `replicacion.R`, `Entrega_final.pdf` y, más adelante, la Shiny App. Los datos no se incluyen (los microdatos pesan 360 MB).
 
 - **`replicacion.R`**: el script autocontenido.
   - Junta en un solo archivo, en siete secciones, el código de los scripts 01, 02 y 06 a 10 y de `funciones_mapa.R`: sección 1 = 01 (importación y apilamiento), 2 = 02 (informalidad del DANE y validación contra las cifras oficiales), 3 = 06, 4 = 07, 5 = 08, 6 = 09 y 7 = 10. El documento cita estas secciones, no los números de los scripts, que no se entregan.
-  - Con `construir_desde_microdatos <- FALSE` (por defecto) no corre las secciones 1 y 2 y parte de las bases que ellas producen, incluidas en `datos/`. Con `TRUE` las rehace desde los microdatos (`carpeta_microdatos`, por defecto `datos/microdatos/<año>/<mes>/`, en CSV o parquet), las guarda en `outputs/bases/` y comprueba que sean idénticas a las de `datos/`.
-  - La validación contra el DANE (`02_validacion_dane.csv`) corre siempre y solo existe en `replicacion.R`: el script 02 no se modifica.
-  - Lee los datos de `entregables/datos/`, sin `here` y sin el repositorio, y crea `outputs/` con las tablas, figuras y modelos.
+  - Tiene una sola forma de correrse: parte siempre de los microdatos. Con `here()` lee `data/raw/<año>/<mes>/` (los cuatro módulos de la GEIH, en parquet o CSV), `data/raw/shapefiles/` y `data/externos/` (IPC). El encabezado describe esa organización, porque los datos no se entregan.
+  - La validación contra el DANE (`02_validacion_dane.csv`) solo existe en `replicacion.R`: el script 02 no se modifica.
+  - Crea `entregables/outputs/` (en `.gitignore`) con las dos bases de las secciones 1 y 2, las tablas, las figuras y los modelos. Tarda unos 9 minutos.
   - No genera el PDF, porque el `.qmd` no se entrega.
   - **Si cambia alguno de los scripts 01, 02 o 06 a 10, hay que llevar el cambio a `replicacion.R`** y volver a correr el 11.
 

@@ -12,8 +12,9 @@ docs/Entrega_final.docx
 docs/Entrega_final.pdf
 docs/Entrega_final_files/
 
-# Carpeta de entregables: solo se versiona replicacion.R; los datos y el PDF los
-# copia el script 11, y outputs/ lo crea replicacion.R al correr
+# Carpeta de entregables: solo se versiona replicacion.R; el PDF lo copia el
+# script 11 y outputs/ lo crea replicacion.R al correr. datos/ es de versiones
+# anteriores, cuando se entregaban las bases: ya no se usa ni se entrega
 entregables/datos/
 entregables/outputs/
 entregables/Entrega_final.pdf

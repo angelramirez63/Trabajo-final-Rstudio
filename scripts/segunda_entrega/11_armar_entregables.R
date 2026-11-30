@@ -11,16 +11,14 @@
 #     y se versiona). Junta el código de los scripts 01, 02 y 06 a 10 y
 #     de funciones_mapa.R: si alguno cambia, hay que llevar el cambio ahí.
 #   - Entrega_final.pdf: copia de docs/Entrega_final.pdf.
-#   - datos/: el panel de la GEIH con solo las variables que usa
-#     replicacion.R, la informalidad del DANE, el IPC y el shapefile de
-#     departamentos.
 #   - app/: la Shiny App (pendiente).
+# Los datos no se entregan (los microdatos pesan 360 MB): replicacion.R
+# describe en su encabezado cómo se organizan.
 # Cuando esté la Shiny App (crear_zip <- TRUE), comprime la carpeta en
 # entregables_G8.zip. Debe correrse después de generar el PDF.
 
 # Preparación
 
-library(arrow)         # Leer y escribir parquet
 library(here)          # Rutas relativas a la raíz del repositorio
 
 ruta    <- here()
@@ -36,35 +34,16 @@ copiar <- function(origen, carpeta) {
   if (!all(ok)) stop("No se pudo copiar: ", paste(origen[!ok], collapse = ", "))
 }
 
-#=============================== DATOS =======================================#
-
-# Panel de personas: solo las 15 variables que usa replicacion.R (el panel
-# completo tiene 43 y pesa más del doble)
-variables <- c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "ORDEN", "FEX_C18",
-               "AREA", "DPTO", "PET", "OCI", "DSI", "P3271", "P6040", "P3042",
-               "INGLABO")
-dir.create(file.path(destino, "datos"), recursive = TRUE, showWarnings = FALSE)
-read_parquet(file.path(ruta, "data", "procesada", "geih_panel_2022_2026_clean.parquet"),
-             col_select = all_of(variables)) |>
-  write_parquet(file.path(destino, "datos", "geih_panel_2022_2026.parquet"))
-
-copiar(file.path(ruta, "data", "procesada", "geih_informalidad_2022_2026.parquet"),
-       file.path(destino, "datos"))
-copiar(file.path(ruta, "data", "externos", "anex-IPC-Indices-sep2026.xlsx"),
-       file.path(destino, "datos"))
-copiar(file.path(ruta, "data", "raw", "shapefiles",
-                 paste0("MGN_DPTO_POLITICO.", c("shp", "shx", "dbf", "prj", "cpg"))),
-       file.path(destino, "datos", "shapefiles"))
-
 #============================ DOCUMENTO ======================================#
 
 copiar(file.path(ruta, "docs", "Entrega_final.pdf"), destino)
 
 #================================ ZIP ========================================#
 
-# Solo lo que se entrega: no entra outputs/, que crea replicacion.R al correr
+# Solo lo que se entrega: no entran los datos ni outputs/, que crea
+# replicacion.R al correr
 contenido <- c("replicacion.R", "Entrega_final.pdf",
-               grep("^(datos|app)/", list.files(destino, recursive = TRUE), value = TRUE))
+               grep("^app/", list.files(destino, recursive = TRUE), value = TRUE))
 faltan <- contenido[!file.exists(file.path(destino, contenido))]
 if (length(faltan) > 0) stop("Faltan en entregables/: ", paste(faltan, collapse = ", "))
 

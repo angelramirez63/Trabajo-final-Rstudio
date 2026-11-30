@@ -4,7 +4,6 @@ subtitle: "Taller de programación aplicada en R · Trabajo final · Grupo 8"
 author:
   - "Alejandra Zakzuk · David Grijalba · Angel Ramírez"
   - "Aldemar Figueroa · Juan Marengo"
-date: today
 lang: es
 number-sections: true
 format:
@@ -259,7 +258,7 @@ Hay cuatro límites: el efecto es relativo y no identifica el efecto total del a
 
 # Código y replicación {.unnumbered}
 
-`replicacion.R` contiene todo el tratamiento de los datos, de la unión de los módulos de la GEIH (sección\ 1) a los modelos (7), y genera con semilla fija, en unos seis minutos, todas las figuras y las tablas de las que salen las cifras. Para replicar usa las bases de las secciones 1 y 2 incluidas en `datos/`, pues los microdatos pesan 360 MB; con `construir_desde_microdatos <- TRUE` las rehace desde ellos.
+`replicacion.R` contiene todo el tratamiento de los datos, de la unión de los módulos de la GEIH (sección\ 1) a los modelos (7), y genera con semilla fija, en unos nueve minutos, todas las figuras y las tablas de las que salen las cifras. Los microdatos pesan 360 MB y no se incluyen en la entrega; el encabezado del script indica cómo se organizan las carpetas de datos.
 
 # Referencias {.unnumbered}
 
