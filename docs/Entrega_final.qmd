@@ -1,0 +1,376 @@
+---
+title: "El alza de 23 % del salario mínimo de 2026 y la informalidad en las ciudades de Colombia"
+subtitle: "Taller de programación aplicada en R · Trabajo final · Grupo 8"
+author:
+  - "Alejandra Zakzuk · David Grijalba · Angel Ramírez"
+  - "Aldemar Figueroa · Juan Marengo"
+date: today
+lang: es
+number-sections: true
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    fontsize: 11pt
+    geometry: margin=2cm
+    toc: false
+    colorlinks: true
+    fig-pos: "htbp"   # las figuras flotan para no dejar huecos en blanco...
+    # Portada compacta: título, autores y fecha más pequeños y más arriba
+    include-in-header:
+      text: |
+        % ...pero no salen de su sección
+        \usepackage[section]{placeins}
+        \usepackage{titling}
+        \setlength{\droptitle}{-2.5cm}
+        \pretitle{\begin{center}\large\bfseries}
+        \posttitle{\par\end{center}\vspace{-0.6em}}
+        % El subtítulo va debajo del título, sin negrita (Quarto lo pegaría al título)
+        \newcommand{\subtitle}[1]{\posttitle{\par\end{center}\vspace{-0.9em}\begin{center}\normalsize #1\par\end{center}\vspace{-0.6em}}}
+        \preauthor{\begin{center}\normalsize}
+        % Cada línea de autores va debajo de la anterior, no al lado
+        \renewcommand{\and}{\\}
+        \postauthor{\par\end{center}\vspace{-0.6em}}
+        \predate{\begin{center}\small}
+        \postdate{\par\end{center}\vspace{-0.8em}}
+  docx:
+    toc: false
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+<!--
+ESQUELETO DE LA ENTREGA FINAL
+- Límite: 5 páginas sin contar el anexo (tablas y gráficos pueden ir en el anexo).
+- Las marcas [Pendiente · código] señalan lo que falta y a qué comentario responde
+  (códigos de la matriz en docs/Plan_entrega_final.md, sección 2). Bórrenlas al completar.
+- Las cifras deben salir de outputs/ (scripts), no escribirse a mano.
+- Renderizar desde la raíz del proyecto: quarto render docs/Entrega_final.qmd
+-->
+
+```{r}
+#| label: setup
+library(here)   # rutas relativas a la raíz del proyecto
+library(dplyr)
+library(tidyr)
+library(knitr)
+
+# Formato colombiano: coma decimal, punto de miles y signo menos tipográfico
+fmt <- function(x, d = 1) {
+  sub("^-", "−", formatC(x, format = "f", digits = d, big.mark = ".", decimal.mark = ","))
+}
+
+# Resultados de los modelos (script 10). Efectos de un rango intercuartil más
+# de fracción afectada
+res <- read.csv(here("outputs", "tablas", "10_resultados_principales.csv"))
+rob <- read.csv(here("outputs", "tablas", "10_robustez.csv"))
+eventos <- read.csv(here("outputs", "tablas", "10_estudio_eventos.csv"))
+r <- function(resultado_, controles_, col = "efecto") {
+  res[res$resultado == resultado_ & res$controles == controles_, col]
+}
+rb <- function(especificacion_, controles_, col = "efecto") {
+  rob[rob$especificacion == especificacion_ & rob$controles == controles_, col]
+}
+ev <- function(periodo_, col = "efecto") eventos[eventos$periodo == periodo_, col]
+```
+
+# Introducción
+
+El salario mínimo de Colombia pasó de \$1.423.500 en 2025 a \$1.750.905 en 2026, un alza de 23 % (Decreto 1469 de 2025): más del doble de la de 2025 y, descontada la inflación, la mayor de la década (@tbl-alza). Con más de la mitad de los ocupados en la informalidad, es decir, sin pensión ni seguridad social, y un mínimo cercano al ingreso mediano, una empresa pequeña puede responder a un alza así pagando más, contratando menos o contratando sin prestaciones.
+
+**Pregunta.** ¿Las ciudades donde el salario mínimo pesaba más antes de 2026 tuvieron un aumento relativo mayor de la informalidad tras el alza de 23 % del salario mínimo?
+
+Como el alza fue nacional y simultánea, el antes y el después del país no separa su efecto del resto de la coyuntura. Por eso comparamos las 32 ciudades y áreas metropolitanas de la Gran Encuesta Integrada de Hogares (GEIH) entre enero de 2023 y agosto de 2026: si el alza empujó trabajadores a la informalidad, el efecto debería ser mayor donde más ocupados ganaban entre el mínimo viejo y el nuevo, el diseño de Card (1992). Además, descomponemos el cambio en empleo formal e informal para saber si el alza movió empleo de un sector al otro o si lo destruyó. Para Colombia, Arango y Pachón (2004) encontraron que el mínimo protege a los trabajadores de ingresos medios a costa de los más pobres, con alzas mucho menores que la de 2026.
+
+**Contexto jurídico.** El Decreto 1470 de 2025 fijó el auxilio de transporte en \$249.095. En febrero de 2026 el Consejo de Estado suspendió provisionalmente el Decreto 1469; el Decreto 159 de 2026 mantuvo transitoriamente el mismo valor, y en julio se levantó la suspensión. El mínimo de \$1.750.905 rigió, por tanto, todo el periodo analizado, y la incertidumbre se trata como parte del tratamiento.
+
+**Resultado.** La informalidad no aumentó más donde el mínimo pesaba más: entre un área del percentil 75 de fracción afectada y una del percentil 25, la diferencia es de `r fmt(r("tasa_informalidad", FALSE))` puntos, con un intervalo de `r fmt(r("tasa_informalidad", FALSE, "ic_inferior"))` a `r fmt(r("tasa_informalidad", FALSE, "ic_superior"))`, y ninguna prueba de robustez muestra un aumento.
+
+```{r}
+#| label: tbl-alza
+#| tbl-cap: "Alza nominal y real del salario mínimo, 2023-2026"
+alza <- read.csv(here("outputs", "tablas", "alza_minimo_nominal_real.csv"),
+                 check.names = FALSE) |>
+  filter(anio %in% c("2023", "2024", "2025", "2026"))
+
+alza |>
+  transmute(
+    Año = anio,
+    `Mínimo ($)` = fmt(salario_minimo, 0),
+    Decreto = sub("^Decreto ", "", decreto),
+    `Alza nominal (%)` = fmt(alza_nominal_pct, 1),
+    `Inflación previa (%)` = fmt(inflacion_anio_previo_dic_pct, 1),
+    `Alza real (%)` = fmt(alza_real_pct, 1)
+  ) |>
+  kable(align = "lrlrrr")
+```
+
+*Fuente:* decretos del salario mínimo y DANE (IPC). Elaboración propia (script 06). Alza real: deflactada con la inflación de diciembre del año previo.
+
+# Datos
+
+**Fuentes.** Usamos los microdatos mensuales de la GEIH del DANE de enero de 2023 a agosto de 2026 (44 meses), la única fuente con informalidad e ingreso laboral mes a mes por ciudad. Cada registro es una persona y trae un factor de expansión (`FEX_C18`) que indica a cuántas representa. Usamos además los decretos del mínimo y el IPC del DANE, para el alza real, y el Marco Geoestadístico Nacional del DANE, para los mapas.
+
+**Ámbito: 32 áreas.** La GEIH identifica con la variable `AREA` 32 ciudades y áreas metropolitanas (23 ciudades, 8 capitales de la Amazonía y la Orinoquía y San Andrés), presentes en los 44 meses. El análisis se hace con ellas; las cifras nacionales, que suman las cabeceras sin `AREA` y la zona rural, son solo contexto.
+
+**Variables.**
+
+- *Informalidad:* definición oficial del DANE (CIET 17 de la OIT), traducida a R desde el código del DANE (script 02). Un asalariado es formal si cotiza a salud y a pensión; un cuenta propia o patrón, según el registro mercantil, la contabilidad y el tamaño de la empresa. Reproduce las cifras oficiales con diferencias de hasta 0,1 puntos.
+- *Ingreso laboral* (`INGLABO`): solo para medir cuánto pesaba el mínimo en cada área en 2025. Se usa sin auxilio de transporte: el 10 % de los ocupados reporta exactamente \$1.423.500 y solo el 1,2 % el mínimo más el auxilio.
+- *Controles de 2025* por área: participación de la educación media y de la superior, edad media y proporción de hombres de la población en edad de trabajar (PET), y tasa de informalidad.
+
+```{r}
+#| label: flujo
+flujo <- read.csv(here("outputs", "tablas", "09_flujo_datos.csv"))$filas
+panel <- read.csv(here("outputs", "tablas", "09_panel_area_mes.csv"))
+```
+
+**Procesamiento.** Los datos pasan de personas a áreas en cuatro pasos (scripts 01, 02 y 09):
+
+$$
+\underbrace{`r fmt(flujo[1], 0)`}_{\text{personas-mes, 2022-2026}}
+\rightarrow
+\underbrace{`r fmt(flujo[2], 0)`}_{\text{desde 2023}}
+\rightarrow
+\underbrace{`r fmt(flujo[3], 0)`}_{\text{en las 32 áreas}}
+\rightarrow
+\underbrace{`r fmt(flujo[4], 0)`}_{\text{ocupados}}
+\rightarrow
+\underbrace{`r fmt(flujo[5], 0)`}_{\text{área-mes}}
+$$
+
+El script 01 une los módulos de cada mes y los apila; el 02 clasifica a cada ocupado como formal o informal; el 09 suma los `FEX_C18` de la población, la PET, los formales y los informales por área y mes, de modo que cada celda es un total poblacional. Cada celda se apoya en entre `r fmt(min(panel$n_ocupados), 0)` y `r fmt(max(panel$n_ocupados), 0)` ocupados encuestados (mediana de `r fmt(median(panel$n_ocupados), 0)`). La población de cada área está en el anexo (@tbl-poblacion).
+
+## Estadísticas descriptivas
+
+```{r}
+#| label: descriptivas
+# Cifras del texto: script 07 (enero-agosto de 2025 y 2026)
+desc <- read.csv(here("outputs", "tablas", "07_descriptivas_nacional_32_areas.csv"))
+d <- function(ambito_, indicador_, col = "ene_ago_2026") {
+  desc[desc$ambito == ambito_ & desc$indicador == indicador_, col]
+}
+```
+
+Las 32 áreas reúnen `r fmt(d("32 áreas", "ocupados_millones", "ene_ago_2025"), 1)` de los `r fmt(d("Nacional", "ocupados_millones", "ene_ago_2025"), 1)` millones de ocupados del país (promedio de enero a agosto de 2025) y su informalidad es menor que la nacional, `r fmt(d("32 áreas", "tasa_informalidad", "ene_ago_2025"))` % frente a `r fmt(d("Nacional", "tasa_informalidad", "ene_ago_2025"))` %, porque el total nacional incluye las cabeceras pequeñas y la zona rural. Entre enero-agosto de 2025 y de 2026 la informalidad **bajó** `r fmt(abs(d("32 áreas", "tasa_informalidad", "cambio")))` puntos en las 32 áreas y `r fmt(abs(d("Nacional", "tasa_informalidad", "cambio")))` en el país; en las 32 áreas los formales aumentaron en `r fmt(1000 * d("32 áreas", "formales_millones", "cambio"), 0)` mil y los informales disminuyeron en `r fmt(1000 * abs(d("32 áreas", "informales_millones", "cambio")), 0)` mil. La @fig-informalidad no muestra un salto en enero de 2026: los meses de 2026 están entre los más bajos de la serie. Ese promedio no dice nada de las diferencias entre áreas, que es lo que estimamos.
+
+El alza sí llegó a los ingresos: en 2025 el ingreso más frecuente en las 32 áreas era exactamente un mínimo, y en 2026 los ocupados que reportan \$2.000.000 (el mínimo más el auxilio) pasaron de `r fmt(d("32 áreas", "pct_exactamente_2_millones", "ene_ago_2025"))` % a `r fmt(d("32 áreas", "pct_exactamente_2_millones"))` %. Esa concentración en el mínimo justifica medir, por área, cuántos ocupados quedaban entre el mínimo viejo y el nuevo.
+
+![Tasa de informalidad mensual, total nacional y 32 áreas, enero de 2023 a agosto de 2026](../outputs/figuras/07_tasa_informalidad_nacional_32_areas.png){#fig-informalidad width=65%}
+
+
+# Metodología
+
+**Intensidad del tratamiento.** Todas las áreas recibieron el alza al mismo tiempo, pero no con la misma intensidad. Usamos diferencias en diferencias de intensidad continua (Card, 1992), con la fracción afectada de cada área como intensidad:
+
+$$
+FA_c = \frac{\text{ocupados del área } c \text{ con } \$1.423.500 \le INGLABO < \$1.750.905 \text{ en 2025}}{\text{ocupados con } INGLABO > 0 \text{ en 2025}}
+$$
+
+```{r}
+#| label: intensidad
+# Fracción afectada y Kaitz por área (script 08, todo 2025)
+intens <- read.csv(here("outputs", "tablas", "08_intensidad_por_area.csv"))
+fa     <- intens$fraccion_afectada
+fa_max <- intens[which.max(fa), ]
+fa_min <- intens[which.min(fa), ]
+```
+
+Se calcula con todo 2025 y con `FEX_C18`: son los trabajadores a los que el alza obliga a subir el pago (quien ganaba menos que el mínimo viejo ya incumplía la norma). Va de `r fmt(fa_min$fraccion_afectada)` % en `r fa_min$area` a `r fmt(fa_max$fraccion_afectada)` % en `r fa_max$area`, y la mitad de las áreas está entre `r fmt(quantile(fa, 0.25))` % y `r fmt(quantile(fa, 0.75))` % (@fig-mapa-fa). Es mayor en el Eje Cafetero, Santander, Boyacá, Huila y el Valle, y menor en la Amazonía, donde muchos ocupados ganan menos que el mínimo.
+
+![Fracción afectada por el alza en 2025: ocupados con ingreso entre el mínimo de 2025 y el de 2026, por área](../outputs/figuras/08_mapa_fraccion_afectada.png){#fig-mapa-fa width=52%}
+
+**Modelo.** Con un panel de 32 áreas ($c$) y 44 meses ($t$):
+
+$$
+Y_{ct} = \alpha_c + \gamma_t + \beta \,(FA_c \times Post_t) + (Z_{c,2025} \times Post_t)'\delta + \varepsilon_{ct}
+$$
+
+$Y_{ct}$ es la tasa de informalidad y $Post_t = 1$ desde enero de 2026. Los efectos fijos de área ($\alpha_c$) y de año-mes ($\gamma_t$) absorben las diferencias permanentes entre áreas y lo común al país en cada mes (el alza misma, la coyuntura, la estacionalidad), así que $\beta$ es un efecto **relativo**: cuánto más cambió la informalidad donde la fracción afectada era mayor. Lo reportamos como la diferencia entre un área del percentil 75 y una del 25 de $FA_c$. Los controles $Z_{c,2025}$ (educación, edad media y proporción de hombres de la PET, e informalidad de 2025) cubren la posibilidad de que la fracción afectada coincida con otra mano de obra o con áreas que ya venían formalizándose; se miden en 2025 y sobre la PET porque el alza puede cambiar quién trabaja (un control afectado por el tratamiento absorbería parte del efecto). Ponderamos por los ocupados de 2025 y agrupamos los errores por área.
+
+**Descomposición.** Estimamos el mismo modelo con $\ln F$, $\ln I$ y $\ln(I/F)$, y con las tasas de empleo formal, informal y de ocupación sobre la PET ($\beta_{\text{ocupación}} = \beta_{\text{formal}} + \beta_{\text{informal}}$), para distinguir la *reasignación* (baja el empleo formal, sube el informal y la ocupación no cambia) de la *destrucción* (baja el empleo formal y cae la ocupación).
+
+**Validación y número de áreas.** El supuesto es que, sin el alza, la informalidad habría evolucionado igual en áreas con fracción afectada alta y baja. Lo revisamos con sus tendencias (anexo, @fig-tendencias), un estudio de eventos por trimestre y placebos en enero de 2024 y de 2025. Como la información efectiva viene de 32 áreas, reportamos el efecto mínimo detectable (80 % de poder, 5 % de significancia), p-valores de *wild cluster bootstrap* (999 repeticiones, pesos de Rademacher; Cameron, Gelbach y Miller, 2008) y versiones con microdatos y por departamento.
+
+**Alternativas.** El índice de Kaitz (mínimo sobre ingreso mediano), medida de la primera entrega, queda como alternativa (anexo, @fig-mapa-kaitz): vale exactamente 1 en `r sum(intens$mediana_ingreso == 1423500)` de las 32 áreas, casi no varía y se correlaciona con la informalidad inicial (`r fmt(cor(intens$kaitz, intens$informalidad_2025), 2)`), por lo que falla el placebo de 2024. Otras alternativas están en el anexo (@tbl-alternativas).
+
+# Resultados
+
+**Las áreas donde el mínimo pesaba más no tuvieron un aumento relativo de la informalidad** (@tbl-resultados). Sin controles, un área del percentil 75 de fracción afectada cambió su informalidad `r fmt(r("tasa_informalidad", FALSE))` puntos frente a una del percentil 25, con un intervalo de `r fmt(r("tasa_informalidad", FALSE, "ic_inferior"))` a `r fmt(r("tasa_informalidad", FALSE, "ic_superior"))`. El efecto mínimo detectable es de `r fmt(r("tasa_informalidad", FALSE, "efecto_minimo"))` puntos, pero el intervalo descarta aumentos mayores a `r fmt(r("tasa_informalidad", FALSE, "ic_superior"))`. Con controles el efecto es negativo, `r fmt(r("tasa_informalidad", TRUE))` puntos (p = `r fmt(r("tasa_informalidad", TRUE, "p_cluster"), 2)` con errores agrupados y `r fmt(r("tasa_informalidad", TRUE, "p_wild"), 2)` con *wild bootstrap*).
+
+```{r}
+#| label: tbl-resultados
+#| tbl-cap: "Efecto relativo del alza: diferencia entre un área del percentil 75 y una del percentil 25 de la fracción afectada"
+celda <- function(x, inf, sup, esc) paste0(fmt(x * esc, 2), " [", fmt(inf * esc, 2), "; ", fmt(sup * esc, 2), "]")
+res |>
+  mutate(esc = if_else(medida == "2. Logaritmos", 100, 1),
+         efecto = celda(efecto, ic_inferior, ic_superior, esc),
+         p = fmt(p_wild, 2),
+         etiqueta = if_else(medida == "2. Logaritmos", paste(etiqueta, "× 100"), etiqueta)) |>
+  select(etiqueta, controles, efecto, p) |>
+  pivot_wider(names_from = controles, values_from = c(efecto, p)) |>
+  select(Resultado = etiqueta, `Sin controles` = efecto_FALSE, `p` = p_FALSE,
+         `Con controles` = efecto_TRUE, `p ` = p_TRUE) |>
+  kable(align = "lrrrr")
+```
+
+*Nota:* intervalos de 95 % con errores agrupados por área; p-valores del *wild cluster bootstrap*. Logaritmos multiplicados por 100 (cambio aproximado en %); tasas de empleo en puntos de la PET. 1.408 observaciones (32 áreas × 44 meses), efectos fijos de área y de mes, ponderado por los ocupados de 2025. Script 10.
+
+**Descomposición.** Con controles, la caída relativa viene de los informales, que crecieron `r fmt(abs(100 * r("ln_informales", TRUE)))` % menos en las áreas más expuestas: la tasa de empleo informal cayó `r fmt(abs(r("tasa_informal_pet", TRUE)))` puntos de la PET. El empleo formal casi no se movió (`r fmt(r("tasa_formal_pet", TRUE))` puntos, p = `r fmt(r("tasa_formal_pet", TRUE, "p_wild"), 2)`), y la ocupación cayó `r fmt(abs(r("tasa_ocupacion", TRUE)))` puntos, sin significancia. No hay reasignación ni destrucción de empleo formal (anexo, @fig-contribuciones).
+
+**Validación.** Antes del alza, los coeficientes del estudio de eventos (@fig-eventos) son cercanos a cero, salvo en el cuarto trimestre de 2024 y el primero de 2025, que son negativos y significativos (`r fmt(ev("2024T4"))` y `r fmt(ev("2025T1"))` puntos). Después del alza son negativos, pero ninguno es significativo. El placebo de 2025 con controles da `r fmt(rb("Placebo 2025", TRUE))` puntos, casi lo mismo que el efecto con controles: ese efecto negativo refleja un patrón que ya existía, no el alza.
+
+![Estudio de eventos por trimestre: efecto relativo sobre la tasa de informalidad](../outputs/figuras/10_estudio_eventos_trimestral.png){#fig-eventos width=62%}
+
+**Robustez.** Ninguna versión muestra un aumento significativo (anexo, @tbl-robustez). El efecto es de `r fmt(rb("Sin ponderar", FALSE))` puntos sin ponderar, `r fmt(rb("Colapsado (2 periodos)", FALSE))` colapsado a dos periodos, `r fmt(rb("Departamentos", FALSE))` por departamento y `r fmt(rb("Microdatos (individuos)", FALSE))` con microdatos.
+
+# Conclusiones
+
+Con los primeros ocho meses de 2026, las ciudades donde el mínimo pesaba más **no** tuvieron un aumento relativo mayor de la informalidad, y los datos descartan aumentos mayores a un punto por rango intercuartil de fracción afectada. Frente a las tres explicaciones de la primera entrega: (i) el efecto no se concentra donde el mínimo pesa más; (ii) no hay paso de formales a informales ni pérdida de empleo formal, y la caída relativa del empleo informal con controles no resiste el placebo; y (iii) el periodo es corto: si las empresas ajustan con rezago, el ejercicio debe repetirse con el resto de 2026.
+
+Hay cuatro límites: el efecto es relativo y no identifica el efecto total del alza, común a todas las áreas; son cambios netos y no transiciones, porque la GEIH no sigue a las personas; con 32 áreas solo se detectan efectos de unos dos puntos, y a finales de 2024 hubo diferencias entre áreas que el alza no explica.
+
+# Referencias {.unnumbered}
+
+Arango, C. y Pachón, A. (2004). *Minimum Wages in Colombia: Holding the Middle with a Bite on the Poor*. Borradores de Economía 280, Banco de la República.
+
+Bertrand, M., Duflo, E. y Mullainathan, S. (2004). How Much Should We Trust Differences-in-Differences Estimates? *The Quarterly Journal of Economics*, 119(1), 249-275.
+
+Cameron, A. C., Gelbach, J. B. y Miller, D. L. (2008). Bootstrap-Based Improvements for Inference with Clustered Errors. *The Review of Economics and Statistics*, 90(3), 414-427.
+
+Card, D. (1992). Using Regional Variation in Wages to Measure the Effects of the Federal Minimum Wage. *Industrial and Labor Relations Review*, 46(1), 22-37.
+
+Consejo de Estado, Sección Segunda (2026). Auto de suspensión provisional del Decreto 1469 de 2025. Radicado 11001-03-25-000-2026-00004-00. [Pendiente: fecha del auto y del que levantó la suspensión.]
+
+DANE (2023-2026). *Gran Encuesta Integrada de Hogares (GEIH)*. Microdatos mensuales, enero de 2023 a agosto de 2026.
+
+DANE (2022-2025). *Índice de Precios al Consumidor (IPC)*. Variación anual a diciembre.
+
+DANE (s. f.). *Marco Geoestadístico Nacional (MGN)*. Capa de departamentos (MGN_DPTO_POLITICO).
+
+Decreto 1469 de 2025, por el cual se fija el salario mínimo mensual legal vigente para 2026. *Diario Oficial* 53.350, 29 de diciembre de 2025.
+
+Decreto 1470 de 2025, por el cual se establece el auxilio de transporte para 2026.
+
+Decreto 159 de 2026, por el cual se fija transitoriamente el salario mínimo mensual legal.
+
+# Anexo {.unnumbered}
+
+## A1. Respuesta a los comentarios {.unnumbered}
+
+La @tbl-comentarios-presentacion recoge los comentarios de la presentación: el primero es de la plenaria y los demás, del equipo pedagógico. La @tbl-comentarios-primera recoge los del equipo pedagógico a la primera entrega.
+
+```{r}
+#| label: tbl-comentarios-presentacion
+#| tbl-cap: "Comentarios de la presentación (18 de noviembre de 2026)"
+#| tbl-colwidths: [25, 50, 25]
+tribble(
+  ~Comentario, ~`Cómo se respondió`, ~Sección,
+  "Gráfica de DiD y de tendencias paralelas", "Gráfica de tendencias por fracción afectada alta y baja; estudio de eventos por trimestre y por mes", "Resultados; Anexo",
+  "Añadir mapas", "Mapas de la fracción afectada, del índice de Kaitz y del cambio de la informalidad por área", "Metodología; Anexo",
+  "Aclarar los controles", "Características de la PET de 2025 e informalidad de 2025, interactuadas con Post; se explica por qué", "Metodología",
+  "Aclarar el hilo de la historia", "Una sola pregunta sobre la informalidad, descompuesta en empleo formal e informal", "Introducción",
+  "Énfasis en cómo se usaron los datos", "Flujo de los datos con el número de registros en cada paso y el uso de FEX_C18", "Datos",
+  "32 ciudades pueden ser pocas", "Efecto mínimo detectable, wild bootstrap, microdatos y versión departamental", "Metodología; Resultados; Anexo",
+  "Añadir datos de población", "Tabla por área con población, PET, ocupados, formales, informales y encuestados", "Datos; Anexo"
+) |>
+  kable()
+```
+
+```{r}
+#| label: tbl-comentarios-primera
+#| tbl-cap: "Comentarios del equipo pedagógico a la primera entrega"
+#| tbl-colwidths: [17, 23, 40, 20]
+tribble(
+  ~Criterio, ~Comentario, ~`Cómo se respondió`, ~Sección,
+  "Pregunta", "Pregunta amplia (tres resultados)", "Se acota a la informalidad", "Introducción",
+  "Motivación", "Contexto jurídico citado por prensa", "Se citan los decretos 1469 y 1470 de 2025, el 159 de 2026 y el auto del Consejo de Estado", "Introducción; Referencias",
+  "Datos", "No dicen cuántas ciudades ni con qué variable", "32 áreas definidas con AREA; el texto y la figura de informalidad separan las cifras nacionales de las de las 32 áreas", "Datos",
+  "Metodología", "Poder estadístico e incertidumbre jurídica", "Efecto mínimo detectable y demás respuestas sobre las 32 áreas; el mínimo rigió todo 2026 y se trata como parte del tratamiento; estudio de eventos mes a mes", "Introducción; Metodología; Anexo",
+  "Análisis preliminar", "Gráficos ilegibles, eje de 0-100 %, ingreso en pesos corrientes", "Figuras rehechas al tamaño del texto, con ejes ajustados a la variación; se elimina la gráfica de ingresos en pesos corrientes porque el ingreso deja de ser resultado", "Datos",
+  "Storytelling", "Separar las tres explicaciones de la tensión", "(i) DiD por fracción afectada; (ii) descomposición en formales e informales; (iii) estudio de eventos y límites del periodo corto", "Resultados; Conclusiones"
+) |>
+  kable()
+```
+
+## A2. Índice de Kaitz por área {.unnumbered}
+
+![Índice de Kaitz por área en 2025: salario mínimo sobre el ingreso laboral mediano](../outputs/figuras/08_mapa_kaitz.png){#fig-mapa-kaitz width=70%}
+
+## A3. Población y ocupados por área {.unnumbered}
+
+```{r}
+#| label: tbl-poblacion
+#| tbl-cap: "Población, PET, ocupados e informalidad por área, 2025 (miles de personas, promedio mensual)"
+read.csv(here("outputs", "tablas", "09_poblacion_por_area_2025.csv")) |>
+  transmute(Área = area,
+            Población = fmt(poblacion_2025 / 1000, 0),
+            PET = fmt(pet_2025 / 1000, 0),
+            Ocupados = fmt(ocupados_2025 / 1000, 0),
+            Formales = fmt(formales_2025 / 1000, 0),
+            Informales = fmt(informales_2025 / 1000, 0),
+            `Informalidad (%)` = fmt(informalidad_2025, 1),
+            `Ocupados encuestados` = fmt(ocupados_encuestados_2025, 0)) |>
+  kable(align = "lrrrrrrr")
+```
+
+*Fuente:* GEIH (DANE), enero a diciembre de 2025, ponderado con `FEX_C18`. Los ocupados encuestados son registros de la muestra en todo el año. Script 09.
+
+## A4. Tendencias y estudio de eventos mensual {.unnumbered}
+
+![Tasa de informalidad de las áreas con fracción afectada alta y baja (corte en la mediana)](../outputs/figuras/10_tendencias_fa_alta_baja.png){#fig-tendencias width=85%}
+
+![Estudio de eventos por mes: efecto relativo sobre la tasa de informalidad (referencia: noviembre de 2025)](../outputs/figuras/10_estudio_eventos_mensual.png){#fig-eventos-mes width=85%}
+
+En diciembre de 2025, cuando se anunció el alza, el coeficiente es de `r fmt(ev("2025-12"))` puntos (intervalo de `r fmt(ev("2025-12", "ic_inferior"))` a `r fmt(ev("2025-12", "ic_superior"))`): no hay señales de anticipación. Entre febrero y julio de 2026, mientras estuvo suspendido el Decreto 1469, los coeficientes no cambian de patrón.
+
+## A5. Descomposición y cambio por área {.unnumbered}
+
+![Descomposición del efecto: contribuciones de formales e informales (con controles)](../outputs/figuras/10_contribuciones.png){#fig-contribuciones width=85%}
+
+![Cambio de la informalidad entre enero-agosto de 2025 y de 2026 frente a la fracción afectada, por área](../outputs/figuras/10_dispersion_fa_cambio.png){#fig-dispersion width=85%}
+
+![Cambio de la informalidad por área, enero-agosto de 2026 frente a enero-agosto de 2025](../outputs/figuras/10_mapa_cambio_informalidad.png){#fig-mapa-cambio width=70%}
+
+## A6. Robustez {.unnumbered}
+
+```{r}
+#| label: tbl-robustez
+#| tbl-cap: "Robustez del efecto sobre la tasa de informalidad (puntos, rango intercuartil de la intensidad)"
+rob |>
+  mutate(efecto = paste0(fmt(efecto, 2), " [", fmt(ic_inferior, 2), "; ", fmt(ic_superior, 2), "]"),
+         p = fmt(p_cluster, 2)) |>
+  select(especificacion, controles, efecto, p, observaciones) |>
+  pivot_wider(names_from = controles, values_from = c(efecto, p)) |>
+  transmute(Especificación = especificacion,
+            `Sin controles` = efecto_FALSE, p = p_FALSE,
+            `Con controles` = efecto_TRUE, `p ` = p_TRUE,
+            Observaciones = fmt(observaciones, 0)) |>
+  kable(align = "lrrrrr")
+```
+
+*Nota:* intervalos de 95 % y p-valores con errores agrupados por área (por departamento en la versión departamental). Los placebos ubican el alza en enero del año indicado y usan los meses anteriores y enero-agosto de ese año. Con el Kaitz, el efecto es el de un rango intercuartil del índice (`r fmt(diff(quantile(intens$kaitz, c(0.25, 0.75))), 3)`). Colapsado: 32 áreas en enero-agosto de 2025 y de 2026. Departamentos: 33 departamentos con cabeceras y zona rural. Microdatos: probabilidad de ser informal de cada ocupado, con efectos fijos de sexo, edad y educación. Script 10.
+
+## A7. Alternativas consideradas {.unnumbered}
+
+```{r}
+#| label: tbl-alternativas
+#| tbl-cap: "Alternativas metodológicas consideradas y descartadas"
+#| tbl-colwidths: [30, 70]
+tribble(
+  ~Alternativa, ~`Por qué no es la principal`,
+  "Antes y después nacional", "No tiene contrafactual: mezcla el alza con la coyuntura de 2026. Queda como contexto",
+  "Kaitz (mínimo / mediana)", "Casi no varía (11 áreas valen exactamente 1) y falla el placebo de 2024. Se reporta como alternativa",
+  "Kaitz con la media", "Varía más, pero se correlaciona aún más con la informalidad y el placebo falla igual",
+  "Intensidad binaria (alta o baja)", "Pierde información y depende del punto de corte. Solo se usa en la gráfica de tendencias",
+  "Panel trimestral", "Da casi el mismo efecto con menos filas y deja un trimestre incompleto en 2026. Solo agrupa el estudio de eventos",
+  "Controles de los ocupados mes a mes", "Pueden estar afectados por el alza (malos controles). Se usan características de la PET de 2025",
+  "Regresión individual con microdatos", "No suma variación del tratamiento, que sigue siendo de 32 áreas. Queda como robustez"
+) |>
+  kable()
+```

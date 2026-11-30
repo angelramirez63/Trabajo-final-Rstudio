@@ -5,3 +5,17 @@ data/procesada/geih_panel_2022_2026_clean.csv
 
 # Shapefile de municipios del MGN (93 MB): no se versiona; solo se usa el de departamentos
 data/raw/shapefiles/MGN_MPIO_POLITICO.*
+
+# Salidas renderizadas del documento final (se generan con quarto render)
+docs/Entrega_final.html
+docs/Entrega_final.docx
+docs/Entrega_final.pdf
+docs/Entrega_final_files/
+
+# Carpeta de entregables: solo se versiona replicacion.R; los datos y el PDF los
+# copia el script 11, y outputs/ lo crea replicacion.R al correr
+entregables/datos/
+entregables/outputs/
+entregables/Entrega_final.pdf
+entregables/.Rproj.user/
+entregables_G8.zip

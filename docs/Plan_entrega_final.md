@@ -195,11 +195,11 @@ Fuera de la lista se mantienen `arrow` (lectura de los parquet de la GEIH; el pa
 ### 4.2 Pasos
 
 1. ~~**Decisiones metodológicas**~~ **Resuelto (29 de noviembre de 2026):** fracción afectada de 2025 como intensidad y Kaitz como alternativa; panel mensual; ponderación por ocupados de 2025; controles de la PET de 2025 × `Post` (sección 1.2). Sigue abierto qué áreas incluir (la propuesta es las 32).
-2. **Script 02:** exportar por área y mes los formales, los informales, la PET y la población ponderados, y los conteos sin ponderar (E4, E6, medidas 2 y 3). Exportar también las características de la PET de 2025 por área (controles).
-3. **Fracción afectada y Kaitz por área** y mapas (E1).
-4. **Script de modelos (`fixest`):** las tres medidas, gráfica de tendencias, estudio de eventos, placebos, wild bootstrap, efecto mínimo detectable, Kaitz, sin ponderar, colapsado y versión departamental (P1, E2, E5).
-5. **Rehacer las figuras** del script 04 (PE5).
-6. **Redactar el documento.**
+2. ~~**Script 02:** exportar por área y mes los formales, los informales, la PET y la población.~~ **Hecho (29 de noviembre de 2026)** en el script 09 (el 02 no se modifica): panel de área y mes, controles de la PET de 2025, población por área (E6), flujo de los datos (E4) y panel por departamento.
+3. ~~**Fracción afectada y Kaitz por área** y mapas (E1).~~ **Hecho (29 de noviembre de 2026):** script 08. Falta el mapa del cambio de la informalidad, que va con los resultados.
+4. ~~**Script de modelos (`fixest`).**~~ **Hecho (29 de noviembre de 2026):** script 10, con las tres medidas, tendencias, estudio de eventos, placebos, *wild bootstrap*, efecto mínimo detectable, sensibilidades y mapa del cambio (P1, E1, E2, E5). Las tablas se arman con `kable` a partir de los CSV, no con `modelsummary`.
+5. ~~**Rehacer las figuras** del script 04 (PE5).~~ **Hecho (29 de noviembre de 2026):** script 07, con la tabla descriptiva nacional y de las 32 áreas (PE3).
+6. **Redactar el documento** en `docs/Entrega_final.qmd`. El esqueleto (29 de noviembre de 2026) ya tiene redactadas las correcciones que no dependen de scripts (PE1, PE2, E2, E3 y parte de PE3, PE4 y E5) y marca el resto como `[Pendiente · código]`.
 7. **Shiny App** con la historia, las series por área, los mapas, el gráfico de fracción afectada contra cambio y la descomposición.
 8. **Tabla de respuesta a los comentarios** en el anexo, a partir de la sección 2 de este plan.
 

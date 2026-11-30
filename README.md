@@ -21,13 +21,20 @@ Trabajo-final-Rstudio
 │       ├── Base_Departamentos_GEIH.csv         <- Indicadores por departamento, año y mes (script 02)
 │       ├── Base_Areas_GEIH.csv                 <- Indicadores por ciudad/área metropolitana (AREA), año y mes (script 02)
 │       └── geih_informalidad_2022_2026.parquet <- Clasificación formal/informal (DANE) por persona y mes (script 02)
-├── scripts                  <- Scripts de R, se ejecutan en orden numérico
-│   ├── 01_importar_y_apilar.R
-│   ├── 02_limpieza_filtros.R
-│   ├── 04_graficos_descriptivos.R
-│   └── 05_cifras_presentacion.R
+├── scripts                  <- Scripts de R, en orden numérico
+│   ├── README_scripts.md
+│   ├── 00_replicacion.R     <- Script de replicación: corre todo y genera el PDF
+│   ├── primera_entrega      <- Panel, informalidad y cifras de la primera entrega (no se modifican)
+│   │   ├── 01_importar_y_apilar.R
+│   │   ├── 02_limpieza_filtros.R
+│   │   ├── 04_graficos_descriptivos.R
+│   │   ├── 05_cifras_presentacion.R
+│   │   └── 06_alza_real_minimo.R
+│   └── segunda_entrega      <- Entrega final (07 a 10: análisis; 11: arma la carpeta de entregables)
+├── entregables              <- Lo único que se entrega: replicacion.R (autocontenido), Entrega_final.pdf,
+│                               datos/ y, más adelante, la Shiny App (el PDF y los datos los copia el script 11)
 ├── outputs
-│   ├── figuras              <- Gráficos .png (01 a 05)
+│   ├── figuras              <- Gráficos .png (01 a 05: primera entrega; 07: entrega final)
 │   └── tablas               <- Tablas .csv
 └── docs                     <- Entregas, enunciado y rúbricas
 ```
@@ -50,7 +57,7 @@ Trabajo-final-Rstudio
 
 1. Clonar el repositorio (la carpeta `.git` permite a `here` ubicar la raíz).
 2. Tener los datos en `data/raw/` con la estructura descrita arriba.
-3. Ejecutar los scripts de `scripts/` en orden numérico (ver `scripts/README_scripts.md`).
+3. Ejecutar `scripts/00_replicacion.R`, que corre los scripts en orden y genera `docs/Entrega_final.pdf` (con `construir_panel <- TRUE` reconstruye el panel desde los microdatos) (ver `scripts/README_scripts.md`).
 
 ## Trazabilidad
 

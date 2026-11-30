@@ -16,12 +16,13 @@ Convención: `código` es un nombre de archivo, variable o función. Cuando algo
 
 | Etapa | Script | Estado |
 | --- | --- | --- |
-| Importar y apilar | `scripts/01_importar_y_apilar.R` | Hecho |
-| Construir variables y bases agregadas | `scripts/02_limpieza_filtros.R` | Hecho |
+| Importar y apilar | `scripts/primera_entrega/01_importar_y_apilar.R` | Hecho |
+| Construir variables y bases agregadas | `scripts/primera_entrega/02_limpieza_filtros.R` | Hecho |
 | Deflactar con IPC | `scripts/03_deflactacion.R` | No existe; **ya no es necesario** (el ingreso dejó de ser un resultado) |
-| Gráficas descriptivas | `scripts/04_graficos_descriptivos.R` | Hecho (usa 2023-2026) |
-| Cifras de la presentación y del guion | `scripts/05_cifras_presentacion.R` | Hecho (usa 2023-2026) |
-| Alza nominal y real del mínimo | `scripts/06_alza_real_minimo.R` | Hecho (para la motivación) |
+| Gráficas descriptivas | `scripts/primera_entrega/04_graficos_descriptivos.R` | Hecho (usa 2023-2026) |
+| Cifras de la presentación y del guion | `scripts/primera_entrega/05_cifras_presentacion.R` | Hecho (usa 2023-2026) |
+| Alza nominal y real del mínimo | `scripts/primera_entrega/06_alza_real_minimo.R` | Hecho (para la motivación) |
+| Descriptivas de la entrega final | `scripts/segunda_entrega/07_descriptivas_entrega_final.R` | Hecho (tabla nacional y 32 áreas, dos figuras) |
 | Fracción afectada, Kaitz y diferencias en diferencias | (sin nombre) | **No existe** |
 | Shiny App | (sin nombre) | **No existe** |
 
@@ -264,7 +265,7 @@ El placebo es la regresión del cambio anual de la informalidad por área sobre 
 
 ## 3. Las gráficas y la tabla: cómo se obtuvieron
 
-Todas salen de `scripts/04_graficos_descriptivos.R`, que guarda en `outputs/figuras/` a 300 dpi y en `outputs/tablas/`. Lee del panel solo 8 columnas (`ANIO`, `MES`, `DIRECTORIO`, `SECUENCIA_P`, `ORDEN`, `FEX_C18`, `OCI`, `INGLABO`), filtra `ANIO >= 2023` y une la variable `EI` de `geih_informalidad_2022_2026.parquet` por la llave de persona. Ya no usa `P6920`.
+Todas salen de `scripts/primera_entrega/04_graficos_descriptivos.R`, que guarda en `outputs/figuras/` a 300 dpi y en `outputs/tablas/`. Lee del panel solo 8 columnas (`ANIO`, `MES`, `DIRECTORIO`, `SECUENCIA_P`, `ORDEN`, `FEX_C18`, `OCI`, `INGLABO`), filtra `ANIO >= 2023` y une la variable `EI` de `geih_informalidad_2022_2026.parquet` por la llave de persona. Ya no usa `P6920`.
 
 ### 3.1 Parámetros fijos del script (escritos a mano)
 

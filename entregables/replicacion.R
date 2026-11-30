@@ -1,0 +1,1095 @@
+# =============================================================================
+
+# Trabajo final - Script de replicación #
+# El alza de 23 % del salario mínimo de 2026 y la informalidad en las
+# ciudades de Colombia (Grupo 8)
+
+# Alejandra Zakzuk
+# David Grijalba
+# Angel Ramírez
+# Aldemar Figueroa
+# Juan Marengo
+
+# Este script reproduce todas las tablas, figuras y modelos del documento
+# (Entrega_final.pdf) a partir de los datos de la carpeta datos/. No necesita
+# ningún otro archivo de código.
+#
+# Cómo usarlo:
+#   1. Descomprimir la carpeta completa: este script y la carpeta datos/
+#      deben quedar juntos.
+#   2. Abrir este script en RStudio y revisar la sección PARÁMETROS.
+#   3. Ejecutar todo el script (botón Source o Ctrl + Shift + S). Tarda unos
+#      6 minutos; el wild bootstrap de la sección 5 es el paso más lento.
+#
+# Requisitos: R 4.3 o posterior y unos 4 GB de memoria. Se probó con R 4.6.1
+# en Windows. Los paquetes que falten se instalan desde CRAN.
+#
+# Datos (carpeta datos/):
+#   - geih_panel_2022_2026.parquet: microdatos de personas de la Gran Encuesta
+#     Integrada de Hogares (GEIH, DANE), enero de 2022 a agosto de 2026. Son
+#     los 60 meses unidos (módulos de características, ocupados, no ocupados y
+#     fuerza de trabajo), con solo las 15 variables que usa este script.
+#   - geih_informalidad_2022_2026.parquet: informalidad laboral de cada
+#     ocupado según la definición del DANE (EI: 1 formal, 0 informal),
+#     construida a partir de los mismos microdatos con el algoritmo del DANE.
+#   - anex-IPC-Indices-sep2026.xlsx: índice de precios al consumidor (DANE).
+#   - shapefiles/MGN_DPTO_POLITICO.*: departamentos del Marco Geoestadístico
+#     Nacional (DANE), para los mapas.
+#
+# El análisis usa de enero de 2023 a agosto de 2026: en 2022, ocho de las 32
+# áreas no traen la variable AREA. 2022 solo se cuenta en el flujo de los datos.
+#
+# Resultados: el script crea la carpeta outputs/, junto a datos/, con las
+# tablas (CSV), las figuras (PNG) y los modelos (objetos de fixest) del
+# documento. Al inicio de cada sección se indica qué archivos produce y a qué
+# tabla o figura del documento corresponden.
+#
+# Secciones:
+#   0. Parámetros, paquetes y elementos comunes
+#   1. Alza nominal y real del salario mínimo, 2023-2026
+#   2. Estadísticas descriptivas (nacional y 32 áreas)
+#   3. Intensidad del tratamiento por área (fracción afectada y Kaitz) y mapas
+#   4. Panel de área y mes para los modelos
+#   5. Diferencias en diferencias, estudio de eventos y robustez
+
+#============================== PARÁMETROS ===================================#
+
+# Instalar automáticamente los paquetes que falten (desde CRAN)
+instalar_faltantes <- TRUE
+
+# Repeticiones del wild cluster bootstrap. Con 999 se obtienen exactamente los
+# p-valores del documento; con menos el script es más rápido
+repeticiones_bootstrap <- 999
+
+#============================ PAQUETES ======================================#
+
+# Paquetes de clase más arrow, que lee los parquet
+paquetes <- c(
+  "dplyr", "tidyr", "readxl", "arrow",                 # datos
+  "ggplot2", "scales", "ggrepel", "sf", "BAMMtools",   # gráficos y mapas
+  "fixest")                                            # modelos
+
+faltantes <- paquetes[!vapply(paquetes, requireNamespace, logical(1), quietly = TRUE)]
+if (length(faltantes) > 0) {
+  if (!instalar_faltantes) {
+    stop("Faltan paquetes. Instálelos con:\n  install.packages(c(",
+         paste0('"', faltantes, '"', collapse = ", "), "))")
+  }
+  message("Instalando: ", paste(faltantes, collapse = ", "))
+  install.packages(faltantes, repos = "https://cloud.r-project.org")
+}
+
+library(dplyr)         # Manejo de bases
+library(tidyr)         # Formato ancho y largo
+library(readxl)        # Leer el anexo del IPC (xlsx)
+library(arrow)         # Leer parquet
+library(ggplot2)       # Gráficos y mapas (geom_sf)
+library(scales)        # Formato de ejes
+library(ggrepel)       # Etiquetas que no se superponen
+library(sf)            # Shapefile de departamentos
+library(BAMMtools)     # Cortes naturales de Jenks
+library(fixest)        # Modelos con efectos fijos
+
+# El recuadro de los mapas (ggplotGrob) abre un dispositivo gráfico. Fuera de
+# RStudio se abre uno nulo para que no quede un Rplots.pdf en la carpeta
+if (!interactive()) pdf(NULL)
+
+#========================= CARPETA DEL PROYECTO ==============================#
+
+# La carpeta es la que contiene este script. Se busca en este orden: el
+# archivo que está corriendo source() o Rscript, el script abierto en RStudio
+# y, por último, el directorio de trabajo
+ruta <- local({
+  candidatas <- c(
+    tryCatch(dirname(normalizePath(sys.frame(1)$ofile)), error = function(e) NA),
+    sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)) |> dirname(),
+    if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable())
+      tryCatch(dirname(rstudioapi::getSourceEditorContext()$path), error = function(e) NA),
+    getwd())
+  candidatas <- candidatas[!is.na(candidatas) & nzchar(candidatas)]
+  validas <- candidatas[file.exists(file.path(candidatas, "datos", "geih_panel_2022_2026.parquet"))]
+  if (length(validas) == 0) {
+    stop("No se encontró la carpeta datos/ junto al script. Fije el directorio de trabajo en la ",
+         "carpeta del script (Session > Set Working Directory > To Source File Location).")
+  }
+  normalizePath(validas[1])
+})
+message("Carpeta del proyecto: ", ruta)
+
+carpeta_datos <- file.path(ruta, "datos")
+for (sub_carpeta in c("tablas", "figuras", "modelos")) {
+  dir.create(file.path(ruta, "outputs", sub_carpeta), recursive = TRUE, showWarnings = FALSE)
+}
+
+inicio_total <- Sys.time()
+
+#========================= ELEMENTOS COMUNES =================================#
+
+# Salario mínimo mensual (pesos corrientes) y decreto que lo fijó. El de 2022
+# solo sirve para calcular el alza de 2023
+smmlv <- c("2022" = 1000000, "2023" = 1160000, "2024" = 1300000,
+           "2025" = 1423500, "2026" = 1750905)
+decretos <- c("2023" = "Decreto 2613 de 2022", "2024" = "Decreto 2292 de 2023",
+              "2025" = "Decreto 1572 de 2024", "2026" = "Decreto 1469 de 2025")
+minimo_2025 <- smmlv[["2025"]]
+minimo_2026 <- smmlv[["2026"]]
+
+# Periodo comparable: enero-agosto de cada año (agosto de 2026 es el último mes)
+meses_comparables <- 1:8
+
+# Nombre de cada una de las 32 áreas. El código (AREA) es el código DANE del
+# departamento de la capital
+nombres_areas <- c(
+  "5" = "Medellín", "8" = "Barranquilla", "11" = "Bogotá", "13" = "Cartagena",
+  "15" = "Tunja", "17" = "Manizales", "18" = "Florencia", "19" = "Popayán",
+  "20" = "Valledupar", "23" = "Montería", "27" = "Quibdó", "41" = "Neiva",
+  "44" = "Riohacha", "47" = "Santa Marta", "50" = "Villavicencio", "52" = "Pasto",
+  "54" = "Cúcuta", "63" = "Armenia", "66" = "Pereira", "68" = "Bucaramanga",
+  "70" = "Sincelejo", "73" = "Ibagué", "76" = "Cali", "81" = "Arauca",
+  "85" = "Yopal", "86" = "Mocoa", "88" = "San Andrés", "91" = "Leticia",
+  "94" = "Inírida", "95" = "San José del Guaviare", "97" = "Mitú",
+  "99" = "Puerto Carreño")
+
+fuente      <- "Fuente: elaboración propia con datos de la GEIH (DANE)."
+fuente_mapa <- "Fuente: elaboración propia con datos de la GEIH (DANE) y el MGN (DANE)."
+
+# Tema común. Las figuras se guardan al ancho del texto del documento
+# (16 cm), así que el tamaño de letra del gráfico es el que se ve impreso
+tema <- theme_minimal(base_size = 10) +
+  theme(plot.caption = element_text(hjust = 0, color = "grey40", size = 8),
+        legend.position = "bottom",
+        panel.grid.minor = element_blank())
+
+guardar_figura <- function(grafico, nombre, ancho = 16, alto = 8.5) {
+  ggsave(file.path(ruta, "outputs", "figuras", nombre), grafico,
+         width = ancho, height = alto, units = "cm", dpi = 300, bg = "white")
+}
+
+guardar_tabla <- function(tabla, nombre, ...) {
+  write.csv(tabla, file.path(ruta, "outputs", "tablas", nombre), row.names = FALSE, ...)
+}
+
+leer_tabla <- function(nombre) read.csv(file.path(ruta, "outputs", "tablas", nombre))
+
+# Mediana ponderada (los factores de expansión cambian por persona)
+mediana_p <- function(x, w) {
+  o  <- order(x)
+  cw <- cumsum(w[o]) / sum(w)
+  x[o][which(cw >= 0.5)[1]]
+}
+
+# Corre una sección y reporta cuánto tardó. El bloque de código se evalúa en
+# el entorno global, así que los objetos que crea quedan disponibles
+seccion <- function(titulo, codigo) {
+  message("\n=== ", titulo, " ===")
+  inicio <- Sys.time()
+  force(codigo)
+  message("=== Terminó en ",
+          round(as.numeric(difftime(Sys.time(), inicio, units = "mins")), 1), " min ===")
+}
+
+#============================== CARGA DE LA GEIH =============================#
+
+# Ponderación: toda estimación usa el factor de expansión FEX_C18. El análisis
+# empieza en enero de 2023 porque en 2022 ocho áreas no traen la variable AREA;
+# 2022 solo se cuenta en el flujo de los datos (sección 4)
+GEIH <- read_parquet(file.path(carpeta_datos, "geih_panel_2022_2026.parquet"))
+filas_panel <- nrow(GEIH)
+
+# Informalidad del DANE (EI: 1 formal, 0 informal). La llave identifica a una
+# persona en un mes, así que la unión es uno a uno
+EI <- read_parquet(file.path(carpeta_datos, "geih_informalidad_2022_2026.parquet")) |>
+  filter(ANIO >= 2023)
+
+personas <- GEIH |>
+  filter(ANIO >= 2023) |>
+  left_join(EI, by = c("DIRECTORIO", "SECUENCIA_P", "ORDEN", "ANIO", "MES"),
+            relationship = "one-to-one")
+rm(GEIH, EI)
+message("Personas desde enero de 2023: ", format(nrow(personas), big.mark = "."))
+
+
+#============== 1. ALZA NOMINAL Y REAL DEL SALARIO MÍNIMO ====================#
+
+# Cuánto subió el mínimo cada enero en pesos corrientes (alza nominal) y una
+# vez descontada la inflación (alza real), con el IPC total nacional del DANE
+# (base diciembre de 2018 = 100). Hay dos formas de descontar la inflación,
+# porque el mínimo es fijo desde el 1 de enero y los precios siguen subiendo:
+#   - Principal: inflación del año anterior (diciembre a diciembre), la que ya
+#     se conocía cuando se fijó el mínimo.
+#   - Alternativa: inflación entre el promedio de enero-agosto del año y el del
+#     año anterior, que es la ventana de comparación de la GEIH.
+# Produce outputs/tablas/alza_minimo_nominal_real.csv (tabla 1 del documento)
+
+seccion("1. Alza nominal y real del salario mínimo", {
+
+  # La fila 9 del anexo trae "Mes" y los años; las 12 filas siguientes son los
+  # meses de enero a diciembre. Las filas posteriores son notas
+  ipc <- read_excel(file.path(carpeta_datos, "anex-IPC-Indices-sep2026.xlsx"),
+                    skip = 8, n_max = 12) |>
+    mutate(mes = row_number()) |>
+    select(-1) |>
+    pivot_longer(-mes, names_to = "anio", values_to = "ipc") |>
+    mutate(anio = suppressWarnings(as.integer(anio))) |>
+    filter(!is.na(anio), !is.na(ipc))
+
+  indice <- function(anio, mes) ipc$ipc[ipc$anio == anio & ipc$mes == mes]
+  promedio_ene_ago <- function(anio) mean(ipc$ipc[ipc$anio == anio & ipc$mes <= 8])
+
+  tabla_alza <- tibble(anio = 2023:2026) |>
+    rowwise() |>
+    mutate(
+      salario_minimo   = smmlv[[as.character(anio)]],
+      decreto          = decretos[[as.character(anio)]],
+      # Alza nominal: de los niveles del decreto (en 2025 el Gobierno anunció
+      # 9,54 %, pero 1.300.000 -> 1.423.500 da 9,50 %)
+      alza_nominal     = 100 * (salario_minimo / smmlv[[as.character(anio - 1)]] - 1),
+      inflacion_previa = 100 * (indice(anio - 1, 12) / indice(anio - 2, 12) - 1),
+      alza_real        = 100 * ((1 + alza_nominal / 100) / (1 + inflacion_previa / 100) - 1),
+      inflacion_ene_ago = 100 * (promedio_ene_ago(anio) / promedio_ene_ago(anio - 1) - 1),
+      alza_real_ene_ago = 100 * ((1 + alza_nominal / 100) / (1 + inflacion_ene_ago / 100) - 1)
+    ) |>
+    ungroup()
+
+  # Acumulado 2023-2025 (los tres años anteriores al alza de 2026)
+  previos  <- tabla_alza |> filter(anio <= 2025)
+  acumular <- function(x) 100 * (prod(1 + x / 100) - 1)
+  acumulado <- tibble(
+    anio              = "2023-2025 (acumulado)",
+    salario_minimo    = smmlv[["2025"]],
+    decreto           = NA_character_,
+    alza_nominal      = acumular(previos$alza_nominal),
+    inflacion_previa  = acumular(previos$inflacion_previa),
+    alza_real         = acumular(previos$alza_real),
+    inflacion_ene_ago = acumular(previos$inflacion_ene_ago),
+    alza_real_ene_ago = acumular(previos$alza_real_ene_ago))
+
+  alza <- bind_rows(tabla_alza |> mutate(anio = as.character(anio)), acumulado) |>
+    transmute(anio, salario_minimo, decreto,
+              alza_nominal_pct              = round(alza_nominal, 2),
+              inflacion_anio_previo_dic_pct = round(inflacion_previa, 2),
+              alza_real_pct                 = round(alza_real, 2),
+              inflacion_prom_ene_ago_pct    = round(inflacion_ene_ago, 2),
+              alza_real_prom_ene_ago_pct    = round(alza_real_ene_ago, 2))
+  print(as.data.frame(alza))
+  guardar_tabla(alza, "alza_minimo_nominal_real.csv", na = "")
+})
+
+
+#===================== 2. ESTADÍSTICAS DESCRIPTIVAS ==========================#
+
+# Tabla de ocupados, informalidad y peso del mínimo (nacional y 32 áreas,
+# enero-agosto de 2025 y 2026), serie mensual de la tasa de informalidad e
+# histograma del ingreso en múltiplos del mínimo. Las 32 áreas (AREA no es NA)
+# son la muestra del análisis; el total nacional incluye además el resto de
+# cada departamento. Produce:
+#   - outputs/tablas/07_descriptivas_nacional_32_areas.csv
+#   - outputs/tablas/07_serie_informalidad_mensual.csv
+#   - outputs/figuras/07_tasa_informalidad_nacional_32_areas.png (figura 1)
+#   - outputs/figuras/07_histograma_ingreso_minimos.png (no va en el documento)
+
+seccion("2. Estadísticas descriptivas", {
+
+  # Ocupados (OCI es NA para quien no está ocupado). Los NA del ingreso laboral
+  # (INGLABO) no se imputan ni se cuentan como 0: las cifras de ingreso usan
+  # solo a los ocupados con ingreso positivo
+  ocupados <- personas |>
+    filter(OCI %in% "Ocupado") |>
+    mutate(fecha       = as.Date(paste(ANIO, MES, 1, sep = "-")),
+           informal    = EI == 0,
+           en_areas    = !is.na(AREA),
+           con_ingreso = !is.na(INGLABO) & INGLABO > 0,
+           n_minimos   = INGLABO / smmlv[as.character(ANIO)])
+
+  # Cada ocupado cuenta en el total nacional y, si tiene AREA, también en las 32 áreas
+  por_ambito <- bind_rows(
+    ocupados |> mutate(ambito = "Nacional"),
+    ocupados |> filter(en_areas) |> mutate(ambito = "32 áreas"))
+
+  # Ocupados en millones (promedio mensual: la suma de factores se divide por
+  # los 8 meses), tasa de informalidad y peso del mínimo en la distribución.
+  # "En el mínimo" usa una banda de +-5 % alrededor del mínimo del año porque
+  # en 2026 muchos reportan $1.750.000 y no $1.750.905 exactos
+  descriptivas <- por_ambito |>
+    filter(ANIO %in% c(2025, 2026), MES %in% meses_comparables) |>
+    group_by(ambito, ANIO) |>
+    summarise(
+      ocupados_millones   = sum(FEX_C18) / length(meses_comparables) / 1e6,
+      formales_millones   = sum(FEX_C18[!informal]) / length(meses_comparables) / 1e6,
+      informales_millones = sum(FEX_C18[informal]) / length(meses_comparables) / 1e6,
+      tasa_informalidad   = 100 * weighted.mean(informal, FEX_C18),
+      pct_en_el_minimo    = 100 * weighted.mean(abs(n_minimos[con_ingreso] - 1) <= 0.05,
+                                                FEX_C18[con_ingreso]),
+      pct_bajo_095_minimos = 100 * weighted.mean(n_minimos[con_ingreso] < 0.95,
+                                                 FEX_C18[con_ingreso]),
+      pct_exactamente_2_millones = 100 * weighted.mean(INGLABO[con_ingreso] == 2000000,
+                                                       FEX_C18[con_ingreso]),
+      encuestados = n(),
+      .groups = "drop") |>
+    pivot_longer(-c(ambito, ANIO), names_to = "indicador") |>
+    pivot_wider(names_from = ANIO, names_prefix = "ene_ago_", values_from = value) |>
+    mutate(cambio = ene_ago_2026 - ene_ago_2025)
+  print(descriptivas, n = Inf)
+  guardar_tabla(descriptivas, "07_descriptivas_nacional_32_areas.csv")
+
+  # Figura 1: tasa de informalidad mensual, nacional y 32 áreas
+  serie <- por_ambito |>
+    group_by(ambito, fecha) |>
+    summarise(tasa_informalidad = 100 * weighted.mean(informal, FEX_C18), .groups = "drop")
+  guardar_tabla(serie, "07_serie_informalidad_mensual.csv")
+
+  # Alza del mínimo de cada enero, escrita sobre la línea vertical
+  anios_alza <- as.character(2023:2026)
+  alzas <- tibble(fecha = as.Date(paste0(anios_alza, "-01-01")),
+                  alza  = unname(smmlv[anios_alza] / smmlv[as.character(2022:2025)] - 1)) |>
+    mutate(etiqueta = paste0("+", number(100 * alza, accuracy = 0.1, decimal.mark = ","), " %"),
+           tipo_linea = if_else(fecha == as.Date("2026-01-01"), "dashed", "dotted"))
+
+  g1 <- ggplot(serie, aes(x = fecha, y = tasa_informalidad, color = ambito)) +
+    geom_vline(data = alzas, aes(xintercept = fecha, linetype = tipo_linea), color = "grey50") +
+    geom_text(data = alzas, aes(x = fecha, y = Inf, label = etiqueta), inherit.aes = FALSE,
+              vjust = 1.3, hjust = -0.1, size = 2.8, color = "grey30") +
+    geom_line(linewidth = 0.8) +
+    geom_point(size = 0.9) +
+    # Un panel por ámbito con su propio eje: los niveles difieren en 13 puntos
+    # y con un eje común la variación de cada serie se aplana
+    facet_wrap(~ factor(ambito, levels = c("Nacional", "32 áreas")), ncol = 1, scales = "free_y") +
+    scale_linetype_identity() +
+    scale_color_manual(values = c("Nacional" = "#ff7f0e", "32 áreas" = "#1f77b4"), guide = "none") +
+    scale_y_continuous(labels = function(x) paste0(x, " %"), breaks = seq(30, 70, 1),
+                       expand = expansion(mult = c(0.05, 0.25))) +
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y",
+                 limits = as.Date(c("2023-01-01", "2026-08-01")), expand = expansion(mult = 0.01)) +
+    labs(x = NULL, y = "Informales (% de los ocupados)",
+         caption = paste0(fuente, " Informalidad según la definición del DANE.\n",
+                          "Líneas verticales: alza del mínimo cada enero. Cada panel tiene su propio eje vertical.")) +
+    tema +
+    theme(strip.text = element_text(face = "bold", hjust = 0))
+  guardar_figura(g1, "07_tasa_informalidad_nacional_32_areas.png")
+
+  # Histograma del ingreso en múltiplos del mínimo, 32 áreas. Se marcan el
+  # mínimo y los $2.000.000 (mínimo más auxilio de transporte en 2026)
+  histo <- ocupados |>
+    filter(en_areas, ANIO %in% c(2025, 2026), MES %in% meses_comparables,
+           con_ingreso, n_minimos <= 3) |>
+    mutate(anio = factor(ANIO))
+
+  marcas <- tibble(anio = factor(c(2025, 2026, 2026)),
+                   x = c(1, 1, 2000000 / minimo_2026),
+                   etiqueta = c("1 mínimo ($1.423.500)", "1 mínimo ($1.750.905)",
+                                "$2.000.000 (mínimo + auxilio)"),
+                   hjust = c(1.05, 1.05, -0.05))
+
+  g2 <- ggplot(histo, aes(x = n_minimos, weight = FEX_C18, fill = anio)) +
+    geom_histogram(aes(y = after_stat(100 * count / sum(count))), binwidth = 0.05,
+                   center = 0, show.legend = FALSE) +
+    geom_vline(data = marcas, aes(xintercept = x), linetype = "dashed", color = "grey30") +
+    geom_text(data = marcas, aes(x = x, y = Inf, label = etiqueta, hjust = hjust),
+              inherit.aes = FALSE, vjust = 1.5, size = 2.7, color = "grey20") +
+    facet_wrap(~ anio, ncol = 1) +
+    scale_fill_manual(values = c("2025" = "#1f77b4", "2026" = "#d62728")) +
+    scale_x_continuous(breaks = seq(0, 3, 0.5), labels = number_format(accuracy = 0.1, decimal.mark = ",")) +
+    scale_y_continuous(labels = function(x) paste0(number(x, accuracy = 0.1, decimal.mark = ","), " %"),
+                       expand = expansion(mult = c(0, 0.15))) +
+    labs(x = "Ingreso laboral mensual (múltiplos del salario mínimo de cada año)",
+         y = "Ocupados (%)",
+         caption = paste0(fuente, " Ocupados de las 32 áreas con ingreso laboral positivo,\n",
+                          "enero-agosto, hasta 3 mínimos. Barras de 0,05 mínimos; cada panel suma 100 %.")) +
+    tema +
+    theme(strip.text = element_text(face = "bold", hjust = 0))
+  guardar_figura(g2, "07_histograma_ingreso_minimos.png")
+  rm(ocupados, por_ambito, histo)
+})
+
+
+#========= 3. INTENSIDAD DEL TRATAMIENTO POR ÁREA (2025) Y MAPAS =============#
+
+# Dos medidas de cuánto pesaba el mínimo en cada área antes del alza (todo 2025),
+# entre los ocupados con ingreso laboral positivo y ponderadas con FEX_C18:
+#   - Fracción afectada (principal): proporción de ocupados con
+#     $1.423.500 <= INGLABO < $1.750.905, los que el alza obliga a subir el pago.
+#   - Índice de Kaitz (alternativa): mínimo de 2025 / mediana de INGLABO.
+# Guarda también la informalidad y los ocupados de 2025 por área. Produce:
+#   - outputs/tablas/08_intensidad_por_area.csv
+#   - outputs/figuras/08_mapa_fraccion_afectada.png (figura 2)
+#   - outputs/figuras/08_mapa_kaitz.png (anexo)
+
+# Geometrías de los mapas: cada área se pinta sobre el departamento de su
+# capital (AREA coincide con el código DANE del departamento). Cundinamarca
+# no tiene área propia (Bogotá es el código 11) y queda en gris. San Andrés,
+# a 700 km de la costa, va en un recuadro arriba a la izquierda
+shape <- st_read(file.path(carpeta_datos, "shapefiles", "MGN_DPTO_POLITICO.shp"), quiet = TRUE) |>
+  mutate(AREA = as.integer(DPTO_CCDGO)) |>
+  select(AREA)
+
+geo_continente <- shape |>
+  filter(AREA != 88) |>
+  st_transform(3116) |>                                       # MAGNA-SIRGAS / Bogotá (metros)
+  st_simplify(dTolerance = 1000, preserveTopology = TRUE)     # aligera los bordes
+
+# Solo la isla de San Andrés (el área es la ciudad); Providencia queda 80 km
+# al norte y haría la isla demasiado pequeña en el recuadro. Sin simplificar
+sf_use_s2(FALSE)                                              # recorte en grados
+geo_isla <- shape |>
+  filter(AREA == 88) |>
+  st_transform(4326) |>
+  st_crop(c(xmin = -81.76, ymin = 12.46, xmax = -81.66, ymax = 12.63)) |>
+  st_transform(3116)
+sf_use_s2(TRUE)
+rm(shape)
+
+# Ubicación del recuadro: esquina superior izquierda del mapa (mar Caribe)
+caja <- st_bbox(geo_continente)
+ancho_caja <- 0.15 * (caja[["xmax"]] - caja[["xmin"]])
+alto_caja  <- 0.24 * (caja[["ymax"]] - caja[["ymin"]])
+
+tema_mapa <- theme_void(base_size = 9) +
+  theme(plot.caption = element_text(hjust = 0, color = "grey40", size = 7),
+        legend.position = "right",
+        legend.title = element_text(size = 8))
+
+# Mapa coroplético con el valor de cada área.
+#   datos:   una fila por área, con AREA, area (nombre) y la variable
+#   cortes:  límites de las clases; si es NULL, cortes naturales de Jenks
+#   paleta:  paleta de ColorBrewer; invertir = TRUE la usa al revés
+mapa_areas <- function(datos, variable, titulo_leyenda, formato, nota, fuente,
+                       cortes = NULL, paleta = "YlOrRd", invertir = FALSE) {
+  valores <- datos[[variable]]
+  if (is.null(cortes)) cortes <- unique(getJenksBreaks(valores, k = 6))   # hasta 5 clases
+  etiquetas_clase <- paste(formato(head(cortes, -1)), "a", formato(cortes[-1]))
+  escala <- function(guia) {
+    scale_fill_brewer(palette = paleta, direction = if (invertir) -1 else 1,
+                      drop = FALSE, guide = guia)
+  }
+
+  clasificar <- function(geometria) {
+    geometria |>
+      left_join(datos, by = "AREA") |>
+      mutate(clase = cut(.data[[variable]], breaks = cortes, labels = etiquetas_clase,
+                         include.lowest = TRUE),
+             etiqueta = if_else(is.na(.data[[variable]]), NA_character_,
+                                paste0(area, "\n", formato(.data[[variable]]))))
+  }
+  continente <- clasificar(geo_continente)
+  isla       <- clasificar(geo_isla)
+
+  # Recuadro de San Andrés con la misma escala de colores
+  recuadro <- ggplot(isla) +
+    geom_sf(aes(fill = clase), color = "grey30", linewidth = 0.2) +
+    escala("none") +
+    labs(title = isla$etiqueta) +
+    theme_void(base_size = 6) +
+    theme(plot.title = element_text(hjust = 0.5, size = 5.5, lineheight = 0.85),
+          plot.background = element_rect(fill = "white", color = "grey50", linewidth = 0.3),
+          plot.margin = margin(2, 2, 2, 2))
+
+  ggplot(continente) +
+    geom_sf(fill = "grey85", color = "white", linewidth = 0.2) +        # base: Cundinamarca en gris
+    geom_sf(data = filter(continente, !is.na(clase)), aes(fill = clase), show.legend = TRUE,
+            color = "white", linewidth = 0.2) +
+    geom_text_repel(aes(geometry = geometry, label = etiqueta), stat = "sf_coordinates",
+                    size = 1.9, lineheight = 0.85, min.segment.length = 0,
+                    segment.size = 0.2, segment.color = "grey40", max.overlaps = Inf,
+                    seed = 2026, na.rm = TRUE) +
+    annotation_custom(ggplotGrob(recuadro),
+                      xmin = caja[["xmin"]], xmax = caja[["xmin"]] + ancho_caja,
+                      ymin = caja[["ymax"]] - alto_caja, ymax = caja[["ymax"]]) +
+    escala("legend") +
+    labs(fill = titulo_leyenda, caption = paste0(fuente, "\n", nota)) +
+    tema_mapa
+}
+
+guardar_mapa <- function(grafico, nombre) guardar_figura(grafico, nombre, ancho = 13, alto = 12)
+
+seccion("3. Intensidad del tratamiento y mapas", {
+
+  ocupados_2025 <- personas |>
+    filter(ANIO == 2025, !is.na(AREA), OCI %in% "Ocupado") |>
+    mutate(informal    = EI == 0,
+           con_ingreso = !is.na(INGLABO) & INGLABO > 0,
+           afectado    = INGLABO >= minimo_2025 & INGLABO < minimo_2026)
+
+  intensidad <- ocupados_2025 |>
+    group_by(AREA) |>
+    summarise(
+      # Fracción afectada y Kaitz: solo ocupados con ingreso positivo
+      fraccion_afectada = 100 * weighted.mean(afectado[con_ingreso], FEX_C18[con_ingreso]),
+      mediana_ingreso   = mediana_p(INGLABO[con_ingreso], FEX_C18[con_ingreso]),
+      # Informalidad y ocupados de 2025: control y peso de los modelos
+      informalidad_2025 = 100 * weighted.mean(informal, FEX_C18),
+      ocupados_2025     = sum(FEX_C18) / 12,          # promedio mensual
+      encuestados_2025  = n(),
+      .groups = "drop") |>
+    mutate(kaitz = minimo_2025 / mediana_ingreso,
+           area  = nombres_areas[as.character(AREA)]) |>
+    relocate(AREA, area) |>
+    arrange(desc(fraccion_afectada))
+
+  print(intensidad, n = Inf)
+  cat("Correlación fracción afectada - Kaitz:",
+      round(cor(intensidad$fraccion_afectada, intensidad$kaitz), 2), "\n")
+  guardar_tabla(intensidad, "08_intensidad_por_area.csv")
+
+  formato_pct   <- function(x) paste0(formatC(x, format = "f", digits = 1, decimal.mark = ","), " %")
+  formato_kaitz <- function(x) formatC(x, format = "f", digits = 2, decimal.mark = ",")
+  nota <- paste0("Ocupados con ingreso positivo, todo 2025. Cortes naturales de Jenks.\n",
+                 "Cundinamarca (gris) no tiene área propia. San Andrés, en el recuadro.")
+
+  guardar_mapa(mapa_areas(intensidad, "fraccion_afectada", "Fracción\nafectada", formato_pct,
+                          nota, fuente_mapa),
+               "08_mapa_fraccion_afectada.png")
+  guardar_mapa(mapa_areas(intensidad, "kaitz", "Índice de\nKaitz", formato_kaitz, nota,
+                          fuente_mapa),
+               "08_mapa_kaitz.png")
+  rm(ocupados_2025)
+})
+
+
+#===================== 4. PANEL DE ÁREA Y MES ================================#
+
+# Pasa los microdatos de personas a un panel de área y mes (32 áreas x 44
+# meses, enero de 2023 a agosto de 2026), la base de los modelos. Para cada
+# área y mes suma, con FEX_C18, la población, la población en edad de trabajar
+# (PET), los formales, los informales y los desocupados. Con eso calcula las
+# tres medidas del resultado:
+#   1. Tasa de informalidad: I / (I + F)
+#   2. Logaritmos: ln(I / F), ln(F), ln(I)
+#   3. Tasas sobre la PET: F / PET, I / PET y (F + I) / PET
+# Calcula también los controles (características de la PET de 2025 por área),
+# la población por área, el flujo de los datos y lo mismo por departamento
+# (robustez). Produce:
+#   - outputs/tablas/09_panel_area_mes.csv
+#   - outputs/tablas/09_controles_pet_2025.csv
+#   - outputs/tablas/09_poblacion_por_area_2025.csv (anexo)
+#   - outputs/tablas/09_flujo_datos.csv
+#   - outputs/tablas/09_panel_departamento_mes.csv
+#   - outputs/tablas/09_departamentos_2025.csv
+
+seccion("4. Panel de área y mes", {
+
+  # Educación (P3042) agrupada para los controles, para no usar seis controles
+  # con 32 áreas. La referencia es "básica o menos" (ninguno, preescolar,
+  # primaria y secundaria). "No sabe" queda por fuera
+  educ_media    <- c("Media académica (10o - 13o)", "Media técnica (10o - 13o)",
+                     "Normalista (10o - 13o)")
+  educ_superior <- c("Técnica profesional", "Tecnológica", "Universitaria",
+                     "Especialización", "Maestría", "Doctorado")
+
+  personas_panel <- personas |>
+    mutate(pet         = PET %in% 1,                 # PET es NA para menores de 15 años
+           ocupado     = OCI %in% "Ocupado",
+           desocupado  = DSI %in% "Desocupado",
+           formal      = ocupado & EI %in% 1,
+           informal    = ocupado & EI %in% 0,
+           con_ingreso = ocupado & !is.na(INGLABO) & INGLABO > 0,
+           afectado    = con_ingreso & INGLABO >= minimo_2025 & INGLABO < minimo_2026)
+
+  # Todo ocupado debe ser formal o informal; si no, las tasas no cuadran
+  sin_ei <- sum(personas_panel$ocupado & !(personas_panel$formal | personas_panel$informal))
+  cat("Ocupados sin clasificación de informalidad:", sin_ei, "\n")
+  stopifnot(sin_ei == 0)
+
+  # Suma ponderada por unidad (área o departamento) y mes. Cada mes de la GEIH
+  # expande a la población del mes, así que la suma de FEX_C18 de un mes es el
+  # total de ese mes (no se divide por nada)
+  agregar <- function(datos, unidad) {
+    datos |>
+      group_by(across(all_of(unidad)), ANIO, MES) |>
+      summarise(
+        poblacion    = sum(FEX_C18),
+        pet          = sum(FEX_C18[pet]),
+        ocupados     = sum(FEX_C18[ocupado]),
+        formales     = sum(FEX_C18[formal]),
+        informales   = sum(FEX_C18[informal]),
+        desocupados  = sum(FEX_C18[desocupado]),
+        n_personas   = n(),
+        n_ocupados   = sum(ocupado),
+        n_informales = sum(informal),
+        .groups = "drop") |>
+      mutate(
+        fecha             = as.Date(paste(ANIO, MES, 1, sep = "-")),
+        post              = as.integer(ANIO >= 2026),
+        tasa_informalidad = 100 * informales / (informales + formales),     # medida 1
+        ln_i_f            = log(informales / formales),                     # medida 2
+        ln_formales       = log(formales),
+        ln_informales     = log(informales),
+        tasa_formal_pet   = 100 * formales / pet,                           # medida 3
+        tasa_informal_pet = 100 * informales / pet,
+        tasa_ocupacion    = 100 * (formales + informales) / pet)
+  }
+
+  # Intensidad y controles de 2025 por unidad. La fracción afectada y el Kaitz
+  # repiten la definición de la sección 3; los controles se calculan sobre la PET
+  caracteristicas_2025 <- function(datos, unidad) {
+    datos |>
+      filter(ANIO == 2025) |>
+      group_by(across(all_of(unidad))) |>
+      summarise(
+        fraccion_afectada = 100 * sum(FEX_C18[afectado]) / sum(FEX_C18[con_ingreso]),
+        kaitz             = minimo_2025 / mediana_p(INGLABO[con_ingreso], FEX_C18[con_ingreso]),
+        informalidad_2025 = 100 * sum(FEX_C18[informal]) / sum(FEX_C18[ocupado]),
+        edad_media_pet    = weighted.mean(P6040[pet], FEX_C18[pet]),
+        prop_hombres_pet  = 100 * weighted.mean(P3271[pet] == "Hombre", FEX_C18[pet]),
+        prop_media_pet    = {
+          con_educ <- pet & !is.na(P3042) & P3042 != "No sabe, no informa"
+          100 * weighted.mean(P3042[con_educ] %in% educ_media, FEX_C18[con_educ])
+        },
+        prop_superior_pet = {
+          con_educ <- pet & !is.na(P3042) & P3042 != "No sabe, no informa"
+          100 * weighted.mean(P3042[con_educ] %in% educ_superior, FEX_C18[con_educ])
+        },
+        # Peso de los modelos y tamaño (promedio mensual de 2025)
+        poblacion_2025    = sum(FEX_C18) / 12,
+        pet_2025          = sum(FEX_C18[pet]) / 12,
+        ocupados_2025     = sum(FEX_C18[ocupado]) / 12,
+        formales_2025     = sum(FEX_C18[formal]) / 12,
+        informales_2025   = sum(FEX_C18[informal]) / 12,
+        encuestados_2025  = n(),
+        ocupados_encuestados_2025 = sum(ocupado),
+        .groups = "drop")
+  }
+
+  # 32 áreas
+  areas <- filter(personas_panel, !is.na(AREA))
+  panel_area <- agregar(areas, "AREA")
+  stopifnot(nrow(panel_area) == 32 * 44,                     # 32 áreas x 44 meses
+            all(panel_area$formales > 0, panel_area$informales > 0))
+  caract_area <- caracteristicas_2025(areas, "AREA")
+
+  # La sección 3 calcula la intensidad con la misma definición: deben coincidir
+  intensidad <- leer_tabla("08_intensidad_por_area.csv")
+  control <- inner_join(caract_area, intensidad, by = "AREA", suffix = c("", "_08"))
+  stopifnot(nrow(control) == 32,
+            max(abs(control$fraccion_afectada - control$fraccion_afectada_08)) < 1e-8)
+
+  guardar_tabla(panel_area, "09_panel_area_mes.csv")
+  guardar_tabla(caract_area |>
+                  select(AREA, fraccion_afectada, kaitz, informalidad_2025, edad_media_pet,
+                         prop_hombres_pet, prop_media_pet, prop_superior_pet, ocupados_2025),
+                "09_controles_pet_2025.csv")
+
+  # Población por área: promedios mensuales de 2025
+  poblacion_area <- caract_area |>
+    left_join(select(intensidad, AREA, area), by = "AREA") |>
+    transmute(AREA, area, poblacion_2025, pet_2025, ocupados_2025, formales_2025,
+              informales_2025, informalidad_2025, encuestados_2025,
+              ocupados_encuestados_2025) |>
+    arrange(desc(poblacion_2025))
+  guardar_tabla(poblacion_area, "09_poblacion_por_area_2025.csv")
+
+  # Flujo de los datos: registros en cada paso
+  flujo <- tibble(
+    paso = c("Panel de personas, enero de 2022 a agosto de 2026",
+             "Desde enero de 2023",
+             "En las 32 áreas (AREA no es NA)",
+             "Ocupados en las 32 áreas",
+             "Celdas de área y mes del panel"),
+    filas = c(filas_panel, nrow(personas_panel), nrow(areas), sum(areas$ocupado),
+              nrow(panel_area)))
+  print(flujo)
+  guardar_tabla(flujo, "09_flujo_datos.csv")
+
+  # Departamentos (robustez): incluye cabeceras, centros poblados y zona rural,
+  # así que cubre todo el país y no solo las capitales
+  guardar_tabla(agregar(personas_panel, "DPTO"), "09_panel_departamento_mes.csv")
+  guardar_tabla(caracteristicas_2025(personas_panel, "DPTO"), "09_departamentos_2025.csv")
+  rm(personas_panel, areas)
+})
+
+
+#============= 5. DIFERENCIAS EN DIFERENCIAS CON INTENSIDAD CONTINUA =========#
+
+# Modelo, con el panel de área y mes de la sección 4:
+#   Y_ct = a_c + g_t + b * (FA_c x Post_t) + (Z_c,2025 x Post_t)'d + e_ct
+# FA_c es la fracción afectada de 2025, Post_t = 1 desde enero de 2026 y Z_c,2025
+# son los controles de la PET de 2025. Efectos fijos de área y de año-mes,
+# ponderado por los ocupados del área en 2025 y errores agrupados por área. El
+# efecto se reporta para una diferencia de un rango intercuartil de la
+# intensidad: lo que cambió de más un área del percentil 75 frente a una del
+# percentil 25. Produce:
+#   - outputs/tablas/10_resultados_principales.csv (tabla 2)
+#   - outputs/tablas/10_robustez.csv, 10_estudio_eventos.csv y 10_cambio_por_area.csv
+#   - outputs/modelos/10_modelos_principales.rds
+#   - outputs/figuras/10_estudio_eventos_trimestral.png (figura 3) y, para el
+#     anexo, 10_tendencias_fa_alta_baja.png, 10_estudio_eventos_mensual.png,
+#     10_contribuciones.png, 10_dispersion_fa_cambio.png y
+#     10_mapa_cambio_informalidad.png
+# Las tablas de la sección 4 se leen de outputs/tablas: así esta sección
+# puede volver a correrse sola si las anteriores ya se corrieron.
+
+controles <- c("informalidad_2025", "edad_media_pet", "prop_hombres_pet",
+               "prop_media_pet", "prop_superior_pet")
+controles_post <- paste0(controles, "_post")
+
+# Resultados de las tres medidas
+resultados <- tibble::tribble(
+  ~resultado,          ~medida,                     ~etiqueta,
+  "tasa_informalidad", "1. Tasa de informalidad",   "Tasa de informalidad (pp)",
+  "ln_i_f",            "2. Logaritmos",             "ln(informales / formales)",
+  "ln_formales",       "2. Logaritmos",             "ln(formales)",
+  "ln_informales",     "2. Logaritmos",             "ln(informales)",
+  "tasa_ocupacion",    "3. Tasas sobre la PET",     "Tasa de ocupación (pp)",
+  "tasa_formal_pet",   "3. Tasas sobre la PET",     "Tasa de empleo formal (pp)",
+  "tasa_informal_pet", "3. Tasas sobre la PET",     "Tasa de empleo informal (pp)")
+
+caract  <- leer_tabla("09_controles_pet_2025.csv")
+nombres <- leer_tabla("08_intensidad_por_area.csv") |> select(AREA, area)
+
+# Rango intercuartil de cada intensidad entre las 32 áreas: escala del efecto
+riq_fa    <- unname(diff(quantile(caract$fraccion_afectada, c(0.25, 0.75))))
+riq_kaitz <- unname(diff(quantile(caract$kaitz, c(0.25, 0.75))))
+cat("Rango intercuartil de la fracción afectada:", round(riq_fa, 2), "pp\n")
+
+# Variables del modelo: intensidad x Post y cada control x Post
+preparar <- function(panel, caracteristicas) {
+  panel |>
+    inner_join(caracteristicas, by = intersect(names(panel), names(caracteristicas))) |>
+    mutate(fecha      = as.Date(fecha),
+           periodo    = format(fecha, "%Y-%m"),
+           trimestre  = paste0(ANIO, "T", (MES - 1) %/% 3 + 1),
+           fa_post    = fraccion_afectada * post,
+           kaitz_post = kaitz * post,
+           across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+}
+
+panel <- leer_tabla("09_panel_area_mes.csv") |> preparar(caract)
+stopifnot(nrow(panel) == 1408)
+
+formula_did <- function(y, intensidad = "fa_post", con_controles = FALSE, fe = "AREA + fecha") {
+  derecha <- c(intensidad, if (con_controles) controles_post)
+  as.formula(paste(y, "~", paste(derecha, collapse = " + "), "|", fe))
+}
+
+# Wild cluster bootstrap con la hipótesis nula impuesta (b = 0) y pesos de
+# Rademacher por área: se estima el modelo sin la intensidad, se cambia al azar
+# el signo de los residuos de cada área y se reestima el modelo completo. El
+# p-valor es la proporción de t simulados mayores en valor absoluto que el t
+# observado. Con 32 grupos, los errores agrupados solos rechazan de más
+# (Cameron, Gelbach y Miller, 2008)
+wild_bootstrap <- function(modelo, datos, y, intensidad, con_controles, pesos, cluster = "AREA",
+                           fe = "AREA + fecha", B = repeticiones_bootstrap) {
+  t_obs <- tstat(modelo)[[intensidad]]
+  formula_nula <- if (con_controles) {
+    as.formula(paste(y, "~", paste(controles_post, collapse = " + "), "|", fe))
+  } else {
+    as.formula(paste(y, "~ 1 |", fe))
+  }
+  nula    <- feols(formula_nula, data = datos, weights = pesos)
+  ajuste  <- fitted(nula)
+  residuo <- resid(nula)
+  grupos  <- datos[[cluster]]
+  ids     <- unique(grupos)
+
+  t_sim <- vapply(seq_len(B), function(b) {
+    signo <- sample(c(-1, 1), length(ids), replace = TRUE)
+    datos$y_sim <- ajuste + residuo * signo[match(grupos, ids)]
+    m <- feols(formula_did("y_sim", intensidad, con_controles, fe), data = datos,
+               weights = pesos, vcov = as.formula(paste("~", cluster)))
+    tstat(m)[[intensidad]]
+  }, numeric(1))
+  mean(abs(t_sim) >= abs(t_obs))
+}
+
+# Estima un modelo y devuelve el modelo y una fila con el efecto escalado y su
+# inferencia
+estimar <- function(datos, y, intensidad = "fa_post", con_controles = FALSE,
+                    pesos = ~ocupados_2025, escala = riq_fa, fe = "AREA + fecha",
+                    cluster = "AREA", bootstrap = TRUE) {
+  m <- feols(formula_did(y, intensidad, con_controles, fe), data = datos, weights = pesos,
+             vcov = as.formula(paste("~", cluster)))
+  b  <- coef(m)[[intensidad]]
+  se <- se(m)[[intensidad]]
+  g  <- fitstat(m, "g")[[1]]
+  list(modelo = m,
+       fila = tibble(
+         resultado     = y,
+         controles     = con_controles,
+         beta          = b,
+         error         = se,
+         efecto        = b * escala,
+         ic_inferior   = (b - qt(0.975, g - 1) * se) * escala,
+         ic_superior   = (b + qt(0.975, g - 1) * se) * escala,
+         p_cluster     = fixest::pvalue(m)[[intensidad]],
+         p_wild        = if (bootstrap) wild_bootstrap(m, datos, y, intensidad, con_controles,
+                                                       pesos, cluster, fe) else NA_real_,
+         # Efecto mínimo detectable con 80 % de poder y 5 % de significancia
+         efecto_minimo = (qnorm(0.975) + qnorm(0.80)) * se * escala,
+         observaciones = nobs(m),
+         grupos        = g))
+}
+
+seccion("5a. Resultados principales (tres medidas, con wild bootstrap)", {
+
+  set.seed(2026)
+  principales <- list()
+  filas <- list()
+  for (y in resultados$resultado) {
+    for (cc in c(FALSE, TRUE)) {
+      message("Modelo: ", y, if (cc) " con controles" else " sin controles")
+      e <- estimar(panel, y, con_controles = cc)
+      principales[[paste(y, if (cc) "con" else "sin", sep = "_")]] <- e$modelo
+      filas[[length(filas) + 1]] <- e$fila
+    }
+  }
+
+  tabla_principal <- bind_rows(filas) |>
+    left_join(resultados, by = "resultado") |>
+    relocate(medida, etiqueta, .after = resultado)
+  print(tabla_principal |> select(etiqueta, controles, efecto, p_cluster, p_wild, efecto_minimo),
+        n = Inf, width = Inf)
+  guardar_tabla(tabla_principal, "10_resultados_principales.csv")
+  saveRDS(principales, file.path(ruta, "outputs", "modelos", "10_modelos_principales.rds"))
+
+  # Identidades exactas de la descomposición: ln(I/F) = ln I - ln F y
+  # ocupación = formal + informal (sobre la PET)
+  chequeo <- tabla_principal |> select(resultado, controles, beta) |>
+    pivot_wider(names_from = resultado, values_from = beta)
+  stopifnot(all(abs(chequeo$ln_i_f - (chequeo$ln_informales - chequeo$ln_formales)) < 1e-8),
+            all(abs(chequeo$tasa_ocupacion -
+                      (chequeo$tasa_formal_pet + chequeo$tasa_informal_pet)) < 1e-8))
+})
+
+seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área", {
+
+  # Tendencias: áreas por encima y por debajo de la mediana de la fracción
+  # afectada. La tasa de cada grupo sale de los totales ponderados
+  mediana_fa <- median(caract$fraccion_afectada)
+  tendencias <- panel |>
+    mutate(grupo = if_else(fraccion_afectada > mediana_fa,
+                           "Fracción afectada alta", "Fracción afectada baja")) |>
+    group_by(grupo, fecha) |>
+    summarise(tasa = 100 * sum(informales) / sum(informales + formales), .groups = "drop")
+
+  g_tendencias <- ggplot(tendencias, aes(fecha, tasa, color = grupo)) +
+    geom_vline(xintercept = as.Date("2026-01-01"), linetype = "dashed", color = "grey40") +
+    annotate("text", x = as.Date("2026-01-01"), y = max(tendencias$tasa), label = "Alza de 23 %",
+             hjust = 1.05, vjust = 1, size = 3, color = "grey30") +
+    geom_line(linewidth = 0.6) +
+    geom_point(size = 0.8) +
+    scale_color_manual(values = c("Fracción afectada alta" = "#d62728",
+                                  "Fracción afectada baja" = "#1f77b4")) +
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y") +
+    scale_y_continuous(labels = label_number(suffix = " %", decimal.mark = ",")) +
+    labs(x = NULL, y = "Tasa de informalidad", color = NULL,
+         caption = paste0(fuente, "\nCada grupo reúne 16 áreas (corte en la mediana de la fracción ",
+                          "afectada de 2025). Ponderado con FEX_C18.")) +
+    tema
+  guardar_figura(g_tendencias, "10_tendencias_fa_alta_baja.png")
+
+  # Estudio de eventos: coeficiente de la fracción afectada en cada periodo,
+  # relativo al último trimestre de 2025 (por trimestre) o a noviembre de 2025
+  # (por mes, para ver si diciembre, cuando se anunció el alza, ya se movió).
+  # Sin controles
+  eventos <- function(variable, referencia) {
+    m <- feols(as.formula(paste0("tasa_informalidad ~ i(", variable, ", fraccion_afectada, ref = '",
+                                 referencia, "') | AREA + fecha")),
+               data = panel, weights = ~ocupados_2025, vcov = ~AREA)
+    g <- fitstat(m, "g")[[1]]
+    tibble(nombre = names(coef(m)), b = coef(m), se = se(m)) |>
+      mutate(periodo = sub(paste0("^", variable, "::(.*):fraccion_afectada$"), "\\1", nombre)) |>
+      bind_rows(tibble(periodo = referencia, b = 0, se = 0)) |>
+      transmute(frecuencia  = if (variable == "trimestre") "Trimestre" else "Mes",
+                periodo,
+                efecto      = b * riq_fa,
+                ic_inferior = (b - qt(0.975, g - 1) * se) * riq_fa,
+                ic_superior = (b + qt(0.975, g - 1) * se) * riq_fa) |>
+      arrange(periodo)
+  }
+  ev_trim <- eventos("trimestre", "2025T4")
+  ev_mes  <- eventos("periodo", "2025-11")
+  guardar_tabla(bind_rows(ev_trim, ev_mes), "10_estudio_eventos.csv")
+
+  grafico_eventos <- function(tabla, eje_x, nota) {
+    tabla |>
+      mutate(despues = if_else(substr(periodo, 1, 4) == "2026", "Después del alza", "Antes del alza")) |>
+      ggplot(aes({{ eje_x }}, efecto, color = despues)) +
+      geom_hline(yintercept = 0, color = "grey50") +
+      geom_errorbar(aes(ymin = ic_inferior, ymax = ic_superior), width = 0.2, linewidth = 0.4) +
+      geom_point(size = 1.5) +
+      scale_color_manual(values = c("Antes del alza" = "#1f77b4", "Después del alza" = "#d62728")) +
+      scale_y_continuous(labels = label_number(decimal.mark = ",")) +
+      labs(x = NULL, y = "Puntos de informalidad", color = NULL,
+           caption = paste0(fuente, "\n", nota)) +
+      tema
+  }
+  nota_eventos <- paste0("Diferencia entre un área del percentil 75 y una del percentil 25 de la ",
+                         "fracción afectada, con intervalos de 95 %\n(errores agrupados por área). ")
+
+  g_ev_trim <- grafico_eventos(ev_trim, periodo,
+                               paste0(nota_eventos, "Referencia: cuarto trimestre de 2025. ",
+                                      "El tercer trimestre de 2026 solo tiene julio y agosto.")) +
+    theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7))
+  guardar_figura(g_ev_trim, "10_estudio_eventos_trimestral.png")
+
+  g_ev_mes <- grafico_eventos(mutate(ev_mes, fecha = as.Date(paste0(periodo, "-01"))), fecha,
+                              paste0(nota_eventos, "Referencia: noviembre de 2025.")) +
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y")
+  guardar_figura(g_ev_mes, "10_estudio_eventos_mensual.png")
+
+  # Contribuciones de formales e informales (descomposición, con controles)
+  contribuciones <- tabla_principal |>
+    filter(controles, resultado != "tasa_informalidad") |>
+    mutate(panel = if_else(medida == "2. Logaritmos",
+                           "Logaritmos (efecto x 100 ≈ %)", "Tasas sobre la PET (pp)"),
+           escala = if_else(medida == "2. Logaritmos", 100, 1),
+           across(c(efecto, ic_inferior, ic_superior), ~ .x * escala),
+           etiqueta = factor(etiqueta, levels = rev(resultados$etiqueta)))
+
+  g_contrib <- ggplot(contribuciones, aes(efecto, etiqueta)) +
+    geom_vline(xintercept = 0, color = "grey50") +
+    geom_col(fill = "#1f77b4", width = 0.6) +
+    geom_errorbar(aes(xmin = ic_inferior, xmax = ic_superior), width = 0.2, linewidth = 0.4,
+                  orientation = "y") +
+    facet_wrap(~panel, scales = "free") +
+    scale_x_continuous(labels = label_number(decimal.mark = ",")) +
+    labs(x = NULL, y = NULL,
+         caption = paste0(fuente, "\nEfecto de un rango intercuartil más de fracción afectada, ",
+                          "con controles e intervalos de 95 %.")) +
+    tema
+  guardar_figura(g_contrib, "10_contribuciones.png")
+
+  # Cambio de la informalidad por área: enero-agosto de 2026 frente a
+  # enero-agosto de 2025, con los totales del periodo. Sirve para la
+  # dispersión, el mapa del cambio y el modelo colapsado (sección 5c)
+  colapsado <- panel |>
+    filter(ANIO %in% c(2025, 2026), MES <= 8) |>
+    group_by(AREA, ANIO) |>
+    summarise(tasa_informalidad = 100 * sum(informales) / sum(informales + formales),
+              .groups = "drop")
+
+  cambio <- colapsado |>
+    pivot_wider(names_from = ANIO, values_from = tasa_informalidad, names_prefix = "inf_") |>
+    mutate(cambio_informalidad = inf_2026 - inf_2025) |>
+    left_join(caract, by = "AREA") |>
+    left_join(nombres, by = "AREA")
+  guardar_tabla(cambio |> select(AREA, area, fraccion_afectada, kaitz, inf_2025, inf_2026,
+                                 cambio_informalidad, ocupados_2025),
+                "10_cambio_por_area.csv")
+
+  g_dispersion <- ggplot(cambio, aes(fraccion_afectada, cambio_informalidad)) +
+    geom_hline(yintercept = 0, color = "grey50") +
+    geom_smooth(aes(weight = ocupados_2025), method = "lm", formula = y ~ x,
+                color = "#d62728", fill = "grey85", linewidth = 0.6) +
+    geom_point(aes(size = ocupados_2025), color = "#1f77b4", alpha = 0.7) +
+    geom_text_repel(aes(label = area), size = 2.2, seed = 2026, max.overlaps = Inf,
+                    segment.size = 0.2, segment.color = "grey50") +
+    scale_size_area(max_size = 6, guide = "none") +
+    scale_x_continuous(labels = label_number(suffix = " %", decimal.mark = ",")) +
+    scale_y_continuous(labels = label_number(decimal.mark = ",")) +
+    labs(x = "Fracción afectada (2025)", y = "Cambio de la informalidad (pp)",
+         caption = paste0(fuente, "\nEnero-agosto de 2026 frente a enero-agosto de 2025. ",
+                          "El tamaño del punto y la recta usan los ocupados de 2025.")) +
+    tema
+  guardar_figura(g_dispersion, "10_dispersion_fa_cambio.png", alto = 10)
+
+  # Mapa del cambio, con el formato de los mapas de la sección 3. Cortes fijos
+  # y simétricos alrededor de cero: rojo donde la informalidad subió y azul
+  # donde bajó. Con signo, y sin "-0,0" ni "+0,0" para lo que redondea a cero
+  formato_pp <- function(x) {
+    x <- round(x, 1)
+    ifelse(x == 0, "0,0", formatC(x, format = "f", digits = 1, decimal.mark = ",", flag = "+"))
+  }
+  cortes_cambio <- c(floor(min(cambio$cambio_informalidad)), -4, -2, 0, 2, 5,
+                     ceiling(max(cambio$cambio_informalidad)))
+  g_mapa_cambio <- mapa_areas(
+    cambio, "cambio_informalidad", "Cambio de la\ninformalidad\n(pp)", formato_pp,
+    paste0("Enero-agosto de 2026 frente a enero-agosto de 2025.\n",
+           "Cundinamarca (gris) no tiene área propia. San Andrés, en el recuadro."),
+    fuente_mapa, cortes = cortes_cambio, paleta = "RdBu", invertir = TRUE)
+  guardar_mapa(g_mapa_cambio, "10_mapa_cambio_informalidad.png")
+})
+
+seccion("5c. Placebos y sensibilidades", {
+
+  # Placebo: se finge que el alza fue en enero de 2024 o de 2025. Se usan los
+  # meses antes del año placebo y enero-agosto de ese año, igual que en 2026
+  placebo <- function(anio) {
+    panel |>
+      filter(ANIO < anio | (ANIO == anio & MES <= 8)) |>
+      mutate(post       = as.integer(ANIO == anio),
+             fa_post    = fraccion_afectada * post,
+             kaitz_post = kaitz * post,
+             across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+  }
+
+  robustez <- list()
+  agregar_fila <- function(especificacion, e) {
+    robustez[[length(robustez) + 1]] <<- mutate(e$fila, especificacion = especificacion,
+                                                .before = 1)
+  }
+
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Principal", estimar(panel, "tasa_informalidad", con_controles = cc,
+                                      bootstrap = FALSE))
+    agregar_fila("Kaitz", estimar(panel, "tasa_informalidad", "kaitz_post", cc,
+                                  escala = riq_kaitz, bootstrap = FALSE))
+    agregar_fila("Sin ponderar", estimar(panel, "tasa_informalidad", con_controles = cc,
+                                         pesos = NULL, bootstrap = FALSE))
+    for (anio in c(2024, 2025)) {
+      agregar_fila(paste("Placebo", anio), estimar(placebo(anio), "tasa_informalidad",
+                                                   con_controles = cc, bootstrap = FALSE))
+      agregar_fila(paste("Placebo", anio, "(Kaitz)"),
+                   estimar(placebo(anio), "tasa_informalidad", "kaitz_post", cc,
+                           escala = riq_kaitz, bootstrap = FALSE))
+    }
+  }
+
+  # Colapsado a antes y después: 32 áreas x 2 periodos (enero-agosto de 2025 y
+  # 2026). Robusto a la correlación serial (Bertrand, Duflo y Mullainathan, 2004)
+  datos_colapsados <- colapsado |>
+    left_join(caract, by = "AREA") |>
+    mutate(post    = as.integer(ANIO == 2026),
+           fa_post = fraccion_afectada * post,
+           across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Colapsado (2 periodos)",
+                 estimar(datos_colapsados, "tasa_informalidad", con_controles = cc,
+                         fe = "AREA + ANIO", bootstrap = FALSE))
+  }
+
+  # Departamentos: cabeceras y zona rural, 33 departamentos. La escala es la
+  # misma de las áreas (un rango intercuartil de las 32 áreas)
+  caract_dpto <- leer_tabla("09_departamentos_2025.csv")
+  panel_dpto <- leer_tabla("09_panel_departamento_mes.csv") |>
+    preparar(select(caract_dpto, DPTO, fraccion_afectada, kaitz, all_of(controles), ocupados_2025))
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Departamentos", estimar(panel_dpto, "tasa_informalidad", con_controles = cc,
+                                          fe = "DPTO + fecha", cluster = "DPTO", bootstrap = FALSE))
+  }
+
+  # Microdatos: probabilidad de ser informal (x 100) de cada ocupado de las 32
+  # áreas, ponderada con FEX_C18, con sexo, edad y educación como efectos
+  # fijos. La intensidad sigue variando en 32 áreas
+  micro <- personas |>
+    filter(!is.na(AREA), OCI %in% "Ocupado") |>
+    mutate(informal = 100 * (EI == 0),
+           fecha    = as.Date(paste(ANIO, MES, 1, sep = "-")),
+           post     = as.integer(ANIO >= 2026),
+           edad     = pmin(P6040, 80),
+           educ     = coalesce(as.character(P3042), "Sin dato")) |>
+    left_join(caract, by = "AREA") |>
+    mutate(fa_post = fraccion_afectada * post,
+           across(all_of(controles), ~ .x * post, .names = "{.col}_post"))
+  for (cc in c(FALSE, TRUE)) {
+    agregar_fila("Microdatos (individuos)",
+                 estimar(micro, "informal", con_controles = cc, pesos = ~FEX_C18,
+                         fe = "AREA + fecha + P3271 + edad + educ", bootstrap = FALSE))
+  }
+  rm(micro)
+
+  tabla_robustez <- bind_rows(robustez)
+  print(tabla_robustez |> select(especificacion, controles, efecto, error, p_cluster, observaciones),
+        n = Inf, width = Inf)
+  guardar_tabla(tabla_robustez, "10_robustez.csv")
+})
+
+rm(personas)
+gc(verbose = FALSE)
+
+
+message("\nReplicación terminada en ",
+        round(as.numeric(difftime(Sys.time(), inicio_total, units = "mins")), 1),
+        " min. Resultados en outputs/")
+
+
+#===============================================================================

@@ -4,6 +4,134 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 30 de noviembre de 2026 · Carpeta de entregables y script de replicación autocontenido
+
+**Qué se hizo.**
+
+- **Carpeta `entregables/`:** es lo único que se entrega y funciona sin clonar el repositorio. Contiene:
+  - `replicacion.R`;
+  - `Entrega_final.pdf`;
+  - `datos/`, que se describe abajo;
+  - más adelante, la Shiny App.
+- **`replicacion.R`:** un solo script con el código de los scripts 06 a 10 y de `funciones_mapa.R`, con los mismos cálculos.
+  - Ubica solo su carpeta.
+  - Instala los paquetes que falten.
+  - Lee la GEIH una sola vez.
+  - Rehace en `outputs/` todas las tablas, figuras y modelos. No genera el PDF, porque el `.qmd` no se entrega.
+  - El encabezado lleva las instrucciones de uso y los cinco integrantes.
+- **Verificación:** se descomprimió la carpeta fuera del repositorio y se corrió `replicacion.R` desde cero (6 minutos).
+  - Las 14 tablas y 8 de las 10 figuras salieron idénticas byte a byte a las del repositorio.
+  - En los dos mapas del 08 solo cambia el suavizado de los bordes del recuadro de San Andrés; a simple vista son iguales.
+- **`datos/`:**
+  - el panel de la GEIH (ene 2022 - ago 2026), con solo las 15 variables que usa el script (37 MB frente a 58 MB);
+  - la informalidad del DANE;
+  - el IPC;
+  - el shapefile de departamentos del MGN.
+  - No se incluyen los microdatos crudos (360 MB) ni los scripts 01 y 02 que construyen el panel: la replicación parte de las bases procesadas.
+- **Script 11 (`11_armar_entregables.R`):** llena la carpeta. El zip (`entregables_G8.zip`) solo se crea cuando esté la Shiny App (`crear_zip <- TRUE`). Es opcional en `00_replicacion.R`. Los datos, el PDF copiado y los resultados no se versionan (`.gitignore`).
+- **La Shiny App no se incluye por ahora**, por decisión del grupo.
+
+**Ojo.** `replicacion.R` duplica el código de los scripts 06 a 10. Si cambia alguno, hay que llevar el cambio a `replicacion.R` y volver a correr el 11.
+
+---
+
+## 29 de noviembre de 2026 · Panel de área y mes, modelos y resultados
+
+**Qué se hizo.**
+
+- **Script 09 (`09_panel_area_mes.R`):** panel de 32 áreas × 44 meses con totales ponderados de población, PET, formales, informales y desocupados, y las tres medidas del resultado. Guarda además los controles de la PET de 2025 (educación media y superior, edad media, proporción de hombres e informalidad), la población por área (E6), el flujo de los datos (E4) y el panel por departamento. Reemplaza el paso "exportar desde el script 02", que no se modifica.
+  - Ningún ocupado queda sin clasificar como formal o informal. La fracción afectada coincide con la del script 08.
+  - Educación: se agrupó en básica o menos (referencia), media y superior, para no usar seis controles con 32 áreas.
+- **Script 10 (`10_modelos_did.R`):** diferencias en diferencias con `fixest`, *wild cluster bootstrap* programado a mano (999 repeticiones), efecto mínimo detectable, estudio de eventos, placebos, sensibilidades y figuras. Se comprobaron las identidades de la descomposición.
+- **`funciones_mapa.R`:** el código de los mapas del 08 pasó a una función compartida, para hacer el mapa del cambio con el mismo formato. El mapa de la fracción afectada sale idéntico (se comparó el archivo).
+- **Resultados principales** (efecto de un rango intercuartil de fracción afectada, 10,1 puntos):
+  - Sin controles: −0,17 puntos [−1,38; 1,03], p *wild* = 0,78. Efecto mínimo detectable: 1,7 puntos.
+  - Con controles: −1,55 puntos [−3,02; −0,08], p agrupado = 0,04 y *wild* = 0,09. Viene de los informales (tasa informal sobre la PET −1,45); el empleo formal no se mueve.
+  - Placebo 2025 con controles: −1,35. El estudio de eventos muestra coeficientes negativos y significativos en 2024T4 y 2025T1. Por eso el efecto con controles no se lee como causado por el alza.
+  - Ninguna sensibilidad muestra un aumento significativo. El Kaitz falla el placebo de 2024 (−0,37; p = 0,04), como se esperaba.
+- **Documento:** resultados, conclusiones, flujo de los datos, frase de resultado en la introducción y anexos A3 a A7 (población, tendencias y eventos mensual, descomposición y mapa del cambio, robustez, alternativas). Los comentarios P1, E1, E4, E5, E6, PE4 y PE6 quedan como incorporados.
+- **Replicación:** el 09 y el 10 se agregan a `00_replicacion.R`, y `fixest` a la lista de paquetes.
+
+**Ajuste a 5 páginas.** Se quitó del documento el histograma del ingreso en múltiplos del mínimo (el texto conserva sus cifras; el script 07 aún genera el PNG) y se condensó el texto sin mover figuras al anexo. Además, márgenes de 2 cm, figuras más pequeñas, encabezados de la Tabla 1 más cortos y figuras flotantes (`fig-pos: htbp`) que no salen de su sección (`placeins`). Se agregaron a las referencias Cameron, Gelbach y Miller (2008), el IPC y el MGN del DANE. El cuerpo termina en la página 5.
+
+**Pendiente.** Faltan la Shiny App, un párrafo de replicación en el documento, la cita de `fixest` y las fechas de los autos del Consejo de Estado.
+
+---
+
+## 29 de noviembre de 2026 · Fracción afectada, Kaitz y mapas
+
+**Qué se hizo.**
+
+- **Script 08 (`scripts/segunda_entrega/08_intensidad_y_mapas.R`):** calcula por área la fracción afectada y el Kaitz con todo 2025 y guarda `outputs/tablas/08_intensidad_por_area.csv`.
+  - La fracción afectada va de 8,6 % (Mitú) a 38,3 % (San Andrés); la mitad central, de 17,1 % a 27,2 %.
+  - En 11 áreas el Kaitz vale exactamente 1. Su correlación con la informalidad de 2025 es 0,69 y con la fracción afectada, −0,17. Todo coincide con el cálculo exploratorio.
+- **Dos mapas** (`sf`, cortes de Jenks con `BAMMtools`, etiquetas con `ggrepel`):
+  - Cada área se pinta sobre el departamento de su capital.
+  - Cundinamarca queda en gris porque no tiene área propia.
+  - San Andrés va en un recuadro, solo la isla.
+- **Ubicación en el documento:** el mapa de la fracción afectada va en Metodología, después de la definición, y el del Kaitz en el anexo A2. Las cifras del texto se leen de la tabla del script 08.
+- **Script de replicación:** el 08 se agrega a `00_replicacion.R`, con sus paquetes.
+- **Portada:** queda más compacta, con el título en `\large` y el subtítulo sin negrita (paquete `titling`).
+- **Respuesta a los comentarios:** el comentario de los mapas queda como parcial, porque falta el mapa del cambio de la informalidad.
+
+---
+
+## 29 de noviembre de 2026 · Script de replicación
+
+**Qué se hizo.** Nuevo `scripts/00_replicacion.R`, el script que se entrega para replicar el trabajo (criterio 6 de la rúbrica):
+
+- Revisa que estén los paquetes necesarios.
+- Corre en orden los scripts 01 y 02 (opcional, con `construir_panel`), 06 y 07, cada uno en su propio entorno.
+- Genera `docs/Entrega_final.pdf` con Quarto.
+
+Se probó con `construir_panel <- FALSE`: tarda unos 40 segundos y deja las tablas del script 06 idénticas. Con `TRUE` no se ha probado de punta a punta. Cada script nuevo de `segunda_entrega/` debe agregarse a este archivo.
+
+---
+
+## 29 de noviembre de 2026 · Scripts organizados por entrega
+
+**Qué se hizo.** Los scripts se separan en dos carpetas:
+
+- `scripts/primera_entrega/` (01, 02, 04, 05, 06): se movieron con `git mv`, así que conservan su historial. No se modifican, porque reproducen lo que ya se entregó.
+- `scripts/segunda_entrega/` (07 en adelante): la entrega final. Si necesita algo nuevo de los microdatos, se hace en un script nuevo de esta carpeta y no editando el 02.
+
+La numeración sigue siendo continua. Como los scripts usan `here()`, no cambió ninguna ruta interna; el script 07 se volvió a correr desde su nueva carpeta. Se actualizaron `scripts/README_scripts.md`, `README.md` (árbol y pasos) y la tabla de estado de la guía (sección 0).
+
+---
+
+## 29 de noviembre de 2026 · Estadísticas descriptivas de la entrega final
+
+**Qué se hizo.** Nuevo script `07_descriptivas_entrega_final.R` y sección 2.1 de `Entrega_final.qmd`:
+
+- **Tabla descriptiva** de enero-agosto de 2025 y 2026, con columnas separadas para el total nacional y las 32 áreas (PE3). En las 32 áreas la informalidad pasó de 43,7 % a 42,2 %; en el país, de 55,9 % a 54,9 %, igual que en el script 05.
+- **Figura de la informalidad mensual:** un panel por ámbito, cada uno con su propio eje, en lugar del eje de 0 a 100 % que aplanaba la variación (PE5).
+- **Figura de la distribución del ingreso** en múltiplos del mínimo, solo las 32 áreas, un panel por año. Se marcan el mínimo y los $2.000.000 (PE5).
+- **Gráfica de ingresos en pesos corrientes eliminada**, porque el ingreso dejó de ser un resultado (PE5).
+- Las figuras se guardan a 16 cm de ancho, el del texto, para que la letra se lea impresa.
+- Las tablas de respuesta a los comentarios del anexo ya no usan códigos: se dividen en comentarios de la presentación (con su fuente) y de la primera entrega (con su criterio). Los títulos del cuerpo tampoco los llevan.
+
+**Por qué no se modificó el script 04.** Reproduce las figuras de la primera entrega, que ya se presentó.
+
+---
+
+## 29 de noviembre de 2026 · Esqueleto del documento final
+
+**Qué se hizo.** Se crea `docs/Entrega_final.qmd` (Quarto, salida en Word y HTML) con las secciones del enunciado. Se redactan primero las correcciones que no dependen de scripts:
+
+| Comentario | Qué quedó en el documento |
+| --- | --- |
+| PE1, E3 | Pregunta acotada a la informalidad, con su descomposición en empleo formal e informal |
+| PE2 | Contexto jurídico con los decretos 1469 y 1470 de 2025, el 159 de 2026 y el auto del Consejo de Estado, en lugar de la prensa |
+| PE3 (parcial) | 32 áreas definidas con `AREA`; las cifras nacionales solo como contexto |
+| E2 | Controles de la PET de 2025 × `Post` y por qué se eligen así |
+| E5 y PE4 (parcial) | Respuesta sobre las 32 áreas e incertidumbre jurídica tratada como parte del tratamiento |
+
+Lo demás (figuras, mapas, tablas de resultados) queda marcado como `[Pendiente · código]`. El anexo A1 tiene la tabla de respuesta a los comentarios con su estado. Las salidas renderizadas se agregan al `.gitignore`.
+
+**Por qué.** Es una entrega grupal: el esqueleto deja a la vista qué falta y quién responde a cada comentario.
+
+---
+
 ## 29 de noviembre de 2026 · Paquetes de la entrega final
 
 **Qué se decidió.** La entrega se construye con los paquetes vistos en clase (`docs/lista_de_paquetes_en_clase_r.md`). El wild cluster bootstrap se programa a mano con `fixest` en lugar de `fwildclusterboot`, que no está en la lista y salió de CRAN. Se mantienen `arrow` y `here`, que ya usan los scripts 01 a 06.
