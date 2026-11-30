@@ -8,8 +8,8 @@
 
 # Llena la carpeta entregables/, que es lo único que se entrega:
 #   - replicacion.R: script autocontenido (se mantiene a mano en entregables/
-#     y se versiona). Junta el código de los scripts 06 a 10 y de
-#     funciones_mapa.R: si alguno cambia, hay que llevar el cambio ahí.
+#     y se versiona). Junta el código de los scripts 01, 02 y 06 a 10 y
+#     de funciones_mapa.R: si alguno cambia, hay que llevar el cambio ahí.
 #   - Entrega_final.pdf: copia de docs/Entrega_final.pdf.
 #   - datos/: el panel de la GEIH con solo las variables que usa
 #     replicacion.R, la informalidad del DANE, el IPC y el shapefile de

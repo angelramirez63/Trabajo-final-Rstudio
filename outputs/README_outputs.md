@@ -29,8 +29,10 @@ Resultados generados por los scripts 04 a 08 (las figuras, por el 04, el 07 y el
 - `tabla1_presentacion.csv`, `serie_informalidad_ene_ago.csv`, `cambio_ingreso_figura10.csv` y `cifras_datos.csv`: cifras de la presentación y del guion (script 05), con la informalidad del DANE.
 - `07_descriptivas_nacional_32_areas.csv` y `07_serie_informalidad_mensual.csv`: tabla descriptiva de la entrega final (enero-agosto de 2025 y 2026, total nacional y 32 áreas) y serie mensual de la informalidad por ámbito (script 07).
 - `08_intensidad_por_area.csv`: por área, fracción afectada, mediana del ingreso, Kaitz, informalidad, ocupados (promedio mensual) y encuestados de 2025 (script 08). Es la entrada de los modelos.
+- `08_ingreso_minimo_2025.csv`: en las 32 áreas y todo 2025, porcentaje de ocupados con ingreso positivo que reporta exactamente el mínimo y el mínimo más el auxilio, e ingreso más frecuente (script 08). Son cifras del texto de la sección de datos.
 - `09_panel_area_mes.csv`: panel de 32 áreas × 44 meses con totales ponderados (población, PET, formales, informales, desocupados), conteos de encuestados y las tres medidas del resultado (script 09). `09_panel_departamento_mes.csv` es lo mismo por departamento.
 - `09_controles_pet_2025.csv` y `09_departamentos_2025.csv`: intensidad, controles de la PET de 2025 y peso de los modelos, por área y por departamento (script 09).
+- `09_resumen_variables_modelo.csv`: media, desviación, mínimo, cuartiles y máximo de las variables del modelo en las 32 áreas, con los decimales con que se muestran (script 09). Es la tabla de variables del anexo A2 del documento.
 - `09_poblacion_por_area_2025.csv`: población, PET, ocupados, formales, informales y encuestados por área en 2025 (anexo A3; script 09).
 - `09_flujo_datos.csv`: registros en cada paso, de los microdatos al panel de área y mes (script 09).
 - `10_resultados_principales.csv`: efecto de las tres medidas, con y sin controles: coeficiente, error, efecto por rango intercuartil, intervalo, p-valor agrupado y de *wild bootstrap*, y efecto mínimo detectable (script 10).

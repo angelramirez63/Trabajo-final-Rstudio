@@ -10,34 +10,47 @@
 # Aldemar Figueroa
 # Juan Marengo
 
-# Este script reproduce todas las tablas, figuras y modelos del documento
-# (Entrega_final.pdf) a partir de los datos de la carpeta datos/. No necesita
-# ningún otro archivo de código.
+# Este script contiene todo el tratamiento de los datos del trabajo, desde los
+# microdatos mensuales de la GEIH hasta los modelos, y reproduce todas las
+# figuras y las tablas de datos de las que salen las cifras del documento
+# (Entrega_final.pdf). No necesita ningún otro archivo de código.
 #
 # Cómo usarlo:
 #   1. Descomprimir la carpeta completa: este script y la carpeta datos/
 #      deben quedar juntos.
 #   2. Abrir este script en RStudio y revisar la sección PARÁMETROS.
 #   3. Ejecutar todo el script (botón Source o Ctrl + Shift + S). Tarda unos
-#      6 minutos; el wild bootstrap de la sección 5 es el paso más lento.
+#      6 minutos; el wild bootstrap de la sección 7 es el paso más lento.
 #
-# Requisitos: R 4.3 o posterior y unos 4 GB de memoria. Se probó con R 4.6.1
-# en Windows. Los paquetes que falten se instalan desde CRAN.
+# Dos formas de correrlo (parámetro construir_desde_microdatos):
+#   - FALSE (por defecto; es la replicación): las secciones 1 y 2, que unen
+#     los módulos de la GEIH y clasifican a cada ocupado como formal o
+#     informal, no se ejecutan, y el script parte de las dos bases que ellas
+#     producen, incluidas en datos/. Los microdatos originales pesan 360 MB y
+#     no caben en la entrega.
+#   - TRUE: corre también las secciones 1 y 2 sobre los microdatos del DANE
+#     (ver la sección 1 para la estructura de carpetas) y comprueba que dan
+#     las mismas bases que trae datos/. Tarda unos minutos más.
+#
+# Requisitos: R 4.3 o posterior y unos 4 GB de memoria (8 GB con
+# construir_desde_microdatos = TRUE). Se probó con R 4.6.1 en Windows. Los
+# paquetes que falten se instalan desde CRAN.
 #
 # Datos (carpeta datos/):
-#   - geih_panel_2022_2026.parquet: microdatos de personas de la Gran Encuesta
-#     Integrada de Hogares (GEIH, DANE), enero de 2022 a agosto de 2026. Son
-#     los 60 meses unidos (módulos de características, ocupados, no ocupados y
-#     fuerza de trabajo), con solo las 15 variables que usa este script.
+#   - geih_panel_2022_2026.parquet: personas de la Gran Encuesta Integrada de
+#     Hogares (GEIH, DANE), enero de 2022 a agosto de 2026 (56 meses). Es la
+#     base que produce la sección 1, con solo las 15 variables que usan las
+#     secciones 2 a 7.
 #   - geih_informalidad_2022_2026.parquet: informalidad laboral de cada
-#     ocupado según la definición del DANE (EI: 1 formal, 0 informal),
-#     construida a partir de los mismos microdatos con el algoritmo del DANE.
+#     ocupado según la definición del DANE (EI: 1 formal, 0 informal). Es la
+#     base que produce la sección 2.
 #   - anex-IPC-Indices-sep2026.xlsx: índice de precios al consumidor (DANE).
 #   - shapefiles/MGN_DPTO_POLITICO.*: departamentos del Marco Geoestadístico
 #     Nacional (DANE), para los mapas.
 #
 # El análisis usa de enero de 2023 a agosto de 2026: en 2022, ocho de las 32
-# áreas no traen la variable AREA. 2022 solo se cuenta en el flujo de los datos.
+# áreas no traen la variable AREA. 2022 solo se usa en la validación contra
+# las cifras del DANE (sección 2) y en el flujo de los datos (sección 6).
 #
 # Resultados: el script crea la carpeta outputs/, junto a datos/, con las
 # tablas (CSV), las figuras (PNG) y los modelos (objetos de fixest) del
@@ -46,11 +59,13 @@
 #
 # Secciones:
 #   0. Parámetros, paquetes y elementos comunes
-#   1. Alza nominal y real del salario mínimo, 2023-2026
-#   2. Estadísticas descriptivas (nacional y 32 áreas)
-#   3. Intensidad del tratamiento por área (fracción afectada y Kaitz) y mapas
-#   4. Panel de área y mes para los modelos
-#   5. Diferencias en diferencias, estudio de eventos y robustez
+#   1. Importación y apilamiento de los microdatos de la GEIH
+#   2. Informalidad según el DANE y validación contra las cifras oficiales
+#   3. Alza nominal y real del salario mínimo, 2023-2026
+#   4. Estadísticas descriptivas (nacional y 32 áreas)
+#   5. Intensidad del tratamiento por área (fracción afectada y Kaitz) y mapas
+#   6. Panel de área y mes para los modelos
+#   7. Diferencias en diferencias, estudio de eventos y robustez
 
 #============================== PARÁMETROS ===================================#
 
@@ -61,11 +76,19 @@ instalar_faltantes <- TRUE
 # p-valores del documento; con menos el script es más rápido
 repeticiones_bootstrap <- 999
 
+# Reconstruir las bases de datos/ desde los microdatos del DANE (secciones 1
+# y 2). Con FALSE se usan las bases incluidas en datos/
+construir_desde_microdatos <- FALSE
+
+# Carpeta de los microdatos, relativa a la carpeta de este script (o una ruta
+# completa). Solo se usa si construir_desde_microdatos es TRUE
+carpeta_microdatos <- "datos/microdatos"
+
 #============================ PAQUETES ======================================#
 
 # Paquetes de clase más arrow, que lee los parquet
 paquetes <- c(
-  "dplyr", "tidyr", "readxl", "arrow",                 # datos
+  "dplyr", "tidyr", "readr", "readxl", "arrow",        # datos
   "ggplot2", "scales", "ggrepel", "sf", "BAMMtools",   # gráficos y mapas
   "fixest")                                            # modelos
 
@@ -81,6 +104,7 @@ if (length(faltantes) > 0) {
 
 library(dplyr)         # Manejo de bases
 library(tidyr)         # Formato ancho y largo
+library(readr)         # Leer los microdatos en CSV (sección 1)
 library(readxl)        # Leer el anexo del IPC (xlsx)
 library(arrow)         # Leer parquet
 library(ggplot2)       # Gráficos y mapas (geom_sf)
@@ -107,7 +131,7 @@ ruta <- local({
       tryCatch(dirname(rstudioapi::getSourceEditorContext()$path), error = function(e) NA),
     getwd())
   candidatas <- candidatas[!is.na(candidatas) & nzchar(candidatas)]
-  validas <- candidatas[file.exists(file.path(candidatas, "datos", "geih_panel_2022_2026.parquet"))]
+  validas <- candidatas[file.exists(file.path(candidatas, "datos", "anex-IPC-Indices-sep2026.xlsx"))]
   if (length(validas) == 0) {
     stop("No se encontró la carpeta datos/ junto al script. Fije el directorio de trabajo en la ",
          "carpeta del script (Session > Set Working Directory > To Source File Location).")
@@ -117,7 +141,10 @@ ruta <- local({
 message("Carpeta del proyecto: ", ruta)
 
 carpeta_datos <- file.path(ruta, "datos")
-for (sub_carpeta in c("tablas", "figuras", "modelos")) {
+if (!grepl("^([A-Za-z]:|/|~)", carpeta_microdatos)) {
+  carpeta_microdatos <- file.path(ruta, carpeta_microdatos)
+}
+for (sub_carpeta in c("tablas", "figuras", "modelos", "bases")) {
   dir.create(file.path(ruta, "outputs", sub_carpeta), recursive = TRUE, showWarnings = FALSE)
 }
 
@@ -188,28 +215,370 @@ seccion <- function(titulo, codigo) {
           round(as.numeric(difftime(Sys.time(), inicio, units = "mins")), 1), " min ===")
 }
 
-#============================== CARGA DE LA GEIH =============================#
+# Llaves: una persona es DIRECTORIO (vivienda), SECUENCIA_P (hogar) y ORDEN;
+# una persona en un mes agrega ANIO y MES
+llave         <- c("DIRECTORIO", "SECUENCIA_P", "ORDEN")
+llave_mes     <- c(llave, "ANIO", "MES")
+
+# Las 15 variables que usan las secciones 2 a 7 (las que trae el panel de datos/)
+variables_analisis <- c("ANIO", "MES", "DIRECTORIO", "SECUENCIA_P", "ORDEN", "FEX_C18",
+                        "AREA", "DPTO", "PET", "OCI", "DSI", "P3271", "P6040", "P3042",
+                        "INGLABO")
+
+
+#========= 1. IMPORTACIÓN Y APILAMIENTO DE LOS MICRODATOS DE LA GEIH =========#
+
+# Solo corre con construir_desde_microdatos = TRUE. Cada mes de la GEIH viene
+# en varios módulos; se usan cuatro, que se unen por persona (llave) y luego
+# se apilan los 56 meses (enero de 2022 a agosto de 2026). Los microdatos se
+# descargan del catálogo de microdatos del DANE (GEIH, marco 2018) y deben
+# quedar así, con el nombre de cada módulo tal como lo publica el DANE, en
+# CSV (separado por ;) o parquet:
+#   <carpeta_microdatos>/2022/enero/Características generales, seguridad social en salud y educación.csv
+#   <carpeta_microdatos>/2022/enero/Fuerza de trabajo.csv
+#   <carpeta_microdatos>/2022/enero/Ocupados.csv
+#   <carpeta_microdatos>/2022/enero/No ocupados.csv
+#   ... hasta 2026/agosto/
+# Verifica en cada mes que no haya personas duplicadas, que ninguna unión
+# aumente las filas y que los módulos cuadren entre sí (la PET es la suma de
+# ocupados y no ocupados, y la fuerza de trabajo la de ocupados y
+# desocupados). Produce outputs/bases/geih_panel_2022_2026.parquet, con las
+# 15 variables del análisis, que debe coincidir con el de datos/.
+
+meses_nombre <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+                  "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+# Variables que se conservan de cada módulo. Además de las del análisis, las
+# que usa el algoritmo de informalidad del DANE (sección 2)
+vars_caracteristicas <- c(llave, "PERIODO", "MES", "P3271", "P3042", "P6090",
+                          "P6040", "P6160", "DPTO", "AREA", "CLASE", "FEX_C18",
+                          "PER", "P6100", "P6110")
+vars_fuerza      <- c(llave, "PET", "FT", "FFT", "P6240")
+vars_ocupados    <- c(llave, "OCI", "RAMA2D_R4", "P6430", "INGLABO",
+                      "OFICIO_C8", "P3045S1", "P3046", "P3069", "P6765",
+                      "P3065", "P3066", "P3067", "P3067S1", "P3067S2",
+                      "P6775", "P3068", "P6450", "P6920", "P6930", "P6940")
+vars_no_ocupados <- c(llave, "DSI")
+
+# Lee un módulo (parquet o CSV) con las columnas indicadas. Todo pasa a
+# número, salvo las columnas de texto (códigos con ceros a la izquierda)
+leer_modulo <- function(carpeta, nombre, vars, texto = character()) {
+  opciones <- file.path(carpeta, paste0(nombre, c(".parquet", ".csv", ".CSV")))
+  archivo  <- opciones[file.exists(opciones)][1]
+  if (is.na(archivo)) stop("No existe el módulo: ", file.path(carpeta, nombre))
+
+  if (grepl("\\.parquet$", archivo)) {
+    if (ncol(read_parquet(archivo, as_data_frame = FALSE)) == 1) {
+      # Un parquet convertido con el delimitador equivocado deja todo el módulo
+      # en una sola columna separada por comas (pasó con enero de 2022): se
+      # vuelve a separar. Algunas líneas vienen en latin1 y se pasan a UTF-8
+      crudo  <- read_parquet(archivo)
+      lineas <- c(names(crudo), crudo[[1]])
+      malas  <- !validUTF8(lineas)
+      lineas[malas] <- iconv(lineas[malas], from = "latin1", to = "UTF-8")
+      datos <- read_csv(I(lineas), col_types = cols(.default = col_character()),
+                        progress = FALSE)[vars]
+    } else {
+      datos <- read_parquet(archivo, col_select = all_of(vars))
+    }
+  } else {
+    # Todo se lee como texto para no perder ceros a la izquierda
+    datos <- read_delim(archivo, delim = ";", col_select = all_of(vars),
+                        col_types = cols(.default = col_character()), progress = FALSE)
+  }
+
+  num <- setdiff(vars, texto)
+  datos[num] <- lapply(datos[num], function(x) as.numeric(gsub(",", ".", x)))
+  datos
+}
+
+# Etiquetas de la posición ocupacional y del nivel educativo (códigos del DANE)
+etiquetas_P6430 <- c("Obrero o empleado de empresa particular", "Obrero o empleado del gobierno",
+                     "Empleado doméstico", "Trabajador por cuenta propia", "Patrón o empleador",
+                     "Trabajador familiar sin remuneración", "Jornalero o peón", "Otro")
+etiquetas_P3042 <- c("Ninguno", "Preescolar", "Básica primaria (1o - 5o)",
+                     "Básica secundaria (6o - 9o)", "Media académica (10o - 13o)",
+                     "Media técnica (10o - 13o)", "Normalista (10o - 13o)",
+                     "Técnica profesional", "Tecnológica", "Universitaria",
+                     "Especialización", "Maestría", "Doctorado", "No sabe, no informa")
+
+# Une los cuatro módulos de un mes y verifica la unión
+unir_mes <- function(anio, mes) {
+  carpeta <- file.path(carpeta_microdatos, anio, mes)
+
+  caracteristicas <- leer_modulo(carpeta,
+                                 "Características generales, seguridad social en salud y educación",
+                                 vars_caracteristicas) |>
+    mutate(ANIO  = as.numeric(substr(PERIODO, 1, 4)),     # PERIODO viene como 20240101
+           P3271 = case_when(P3271 == 1 ~ "Hombre", P3271 == 2 ~ "Mujer"),
+           P3042 = factor(P3042, levels = c(1:13, 99), labels = etiquetas_P3042),
+           P6090 = case_when(P6090 == 1 ~ "Si", P6090 == 2 ~ "No",
+                             P6090 == 9 ~ "No sabe, no informa"),
+           P6160 = case_when(P6160 == 1 ~ "Si", P6160 == 2 ~ "No"),
+           CLASE = case_when(CLASE == 1 ~ "Cabecera",
+                             CLASE == 2 ~ "Centros poblados y rural disperso"))
+  fuerza <- leer_modulo(carpeta, "Fuerza de trabajo", vars_fuerza) |>
+    mutate(P6240 = case_when(P6240 == 1 ~ "Trabajando", P6240 == 2 ~ "Buscando trabajo",
+                             P6240 == 3 ~ "Estudiando", P6240 == 4 ~ "Oficios del hogar",
+                             P6240 == 5 ~ "Incapacitado permanente para trabajar",
+                             P6240 == 6 ~ "Otra actividad"))
+  no_ocupados <- leer_modulo(carpeta, "No ocupados", vars_no_ocupados) |>
+    mutate(DSI = case_when(DSI == 1 ~ "Desocupado"))
+  ocupados <- leer_modulo(carpeta, "Ocupados", vars_ocupados,
+                          texto = c("OFICIO_C8", "RAMA2D_R4")) |>
+    mutate(OCI   = case_when(OCI == 1 ~ "Ocupado"),
+           P6430 = factor(P6430, levels = 1:8, labels = etiquetas_P6430))
+
+  # Verificación 1: ninguna persona aparece dos veces en un módulo
+  modulos <- list(caracteristicas = caracteristicas, fuerza = fuerza,
+                  no_ocupados = no_ocupados, ocupados = ocupados)
+  for (modulo in names(modulos)) {
+    if (anyDuplicated(modulos[[modulo]][llave]) > 0) {
+      stop("Personas duplicadas en el módulo ", modulo, " (", mes, " ", anio, ")")
+    }
+  }
+
+  # Unión por persona: relationship = "one-to-one" detiene R si se repite alguien
+  mes_unido <- caracteristicas |>
+    left_join(fuerza, by = llave, relationship = "one-to-one") |>
+    left_join(no_ocupados, by = llave, relationship = "one-to-one") |>
+    left_join(ocupados, by = llave, relationship = "one-to-one")
+
+  # Verificación 2: la unión no aumenta las filas del módulo de características
+  if (nrow(caracteristicas) != nrow(mes_unido)) {
+    stop("Una unión aumentó el número de registros (", mes, " ", anio, ")")
+  }
+  # Verificación 3: PET = ocupados + no ocupados (15 años y más) y fuerza de
+  # trabajo = ocupados + desocupados
+  if (nrow(fuerza) != nrow(ocupados) + nrow(no_ocupados) ||
+      any(mes_unido$P6040[mes_unido$PET %in% 1] < 15) ||
+      sum(mes_unido$FT %in% 1) != sum(mes_unido$OCI %in% "Ocupado") +
+                                  sum(mes_unido$DSI %in% "Desocupado")) {
+    stop("La relación entre módulos no es la esperada (", mes, " ", anio, ")")
+  }
+  mes_unido
+}
+
+if (construir_desde_microdatos) {
+  seccion("1. Importación y apilamiento de los microdatos", {
+    if (!dir.exists(carpeta_microdatos)) {
+      stop("No existe la carpeta de microdatos: ", carpeta_microdatos,
+           ". Revise el parámetro carpeta_microdatos.")
+    }
+    lista_meses <- list()
+    for (anio in 2022:2026) {
+      for (mes in meses_nombre) {
+        if (anio == 2026 && match(mes, meses_nombre) > 8) next   # último mes: agosto de 2026
+        lista_meses[[paste(anio, mes)]] <- unir_mes(anio, mes)
+      }
+    }
+    message("Verificaciones de los ", length(lista_meses), " meses: sin duplicados, ninguna ",
+            "unión aumentó los registros y los módulos cuadran")
+    GEIH_completo <- bind_rows(lista_meses)                     # apilamiento vertical
+    rm(lista_meses)
+  })
+}
+
+
+#===== 2. INFORMALIDAD SEGÚN EL DANE Y VALIDACIÓN CONTRA LAS CIFRAS OFICIALES ====#
+
+# La informalidad sigue la definición oficial del DANE (CIET 17 de la OIT):
+# es una traducción a R, línea por línea, del código en Stata que publica el
+# DANE. Un asalariado es formal si cotiza a salud y a pensión; un cuenta
+# propia o patrón, según el registro mercantil, la contabilidad y el tamaño de
+# la empresa; el gobierno y las ramas 84 y 99 son formales. En Stata un valor
+# perdido es mayor que cualquier número, así que los NA de las variables del
+# algoritmo pasan a Inf (variables s_*). EI = 1 formal, 0 informal y NA para
+# quien no está ocupado.
+# La clasificación solo se calcula con construir_desde_microdatos = TRUE, y
+# entonces se compara con la de datos/. La validación de la parte 2b corre
+# siempre. Produce:
+#   - outputs/bases/geih_informalidad_2022_2026.parquet (solo con TRUE)
+#   - outputs/tablas/02_serie_nacional_mensual.csv
+#   - outputs/tablas/02_validacion_dane.csv
+
+informalidad_dane <- function(datos) {
+  datos |>
+    mutate(
+      ocupado      = ifelse(OCI == "Ocupado", 1, 0),
+      pos          = as.integer(P6430),                        # posición ocupacional
+      OFICIO_C8_2D = as.numeric(substr(OFICIO_C8, 1, 2)),
+      ANIOS        = ANIO - 1,
+      # Valores perdidos a infinito, como en Stata
+      s_OFICIO  = ifelse(is.na(OFICIO_C8_2D), Inf, OFICIO_C8_2D),
+      s_P3045S1 = ifelse(is.na(P3045S1), Inf, as.numeric(P3045S1)),
+      s_P3046   = ifelse(is.na(P3046), Inf, as.numeric(P3046)),
+      s_P3069   = ifelse(is.na(P3069), Inf, as.numeric(P3069)),
+      s_P6765   = ifelse(is.na(P6765), Inf, as.numeric(P6765)),
+      s_P3065   = ifelse(is.na(P3065), Inf, as.numeric(P3065)),
+      s_P3066   = ifelse(is.na(P3066), Inf, as.numeric(P3066)),
+      s_P3067   = ifelse(is.na(P3067), Inf, as.numeric(P3067)),
+      s_P3067S1 = ifelse(is.na(P3067S1), Inf, as.numeric(P3067S1)),
+      s_P3067S2 = ifelse(is.na(P3067S2), Inf, as.numeric(P3067S2)),
+      s_P6775   = ifelse(is.na(P6775), Inf, as.numeric(P6775)),
+      s_P3068   = ifelse(is.na(P3068), Inf, as.numeric(P3068)),
+      s_P6100   = ifelse(is.na(P6100), Inf, as.numeric(P6100)),
+      s_P6110   = ifelse(is.na(P6110), Inf, as.numeric(P6110)),
+      s_P6450   = ifelse(is.na(P6450), Inf, as.numeric(P6450)),
+      s_P6920   = ifelse(is.na(P6920), Inf, as.numeric(P6920)),
+      s_P6930   = ifelse(is.na(P6930), Inf, as.numeric(P6930)),
+      s_P6940   = ifelse(is.na(P6940), Inf, as.numeric(P6940)),
+      rama_84_99 = RAMA2D_R4 %in% c("84", "99"),
+      ind        = pos %in% c(4, 5),                           # cuenta propia y patrón
+      asal       = pos %in% c(1, 7),                           # asalariados particulares y jornaleros
+      sin_neg    = s_P6765 %in% c(1, 2, 3, 4, 5, 6, 8),
+      con_neg    = s_P6765 == 7) |>
+    mutate(
+      # Sector y formalidad de la unidad de producción (en el orden del DANE:
+      # cada línea puede reescribir la anterior)
+      FORMAL = NA_real_,
+      FORMAL = ifelse(pos %in% 6, 0, FORMAL),
+      FORMAL = ifelse(rama_84_99, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 8, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 2, 1, FORMAL),
+      FORMAL = ifelse(asal & s_P3045S1 == 1, 1, FORMAL),
+      FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 1, 1, FORMAL),
+      FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 2, 0, FORMAL),
+      FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 9 & s_P3069 >= 4, 1, FORMAL),
+      FORMAL = ifelse(asal & s_P3045S1 %in% c(2, 9) & s_P3046 == 9 & s_P3069 <= 3, 0, FORMAL),
+      FORMAL = ifelse(ind & sin_neg & s_P3065 == 1, 1, FORMAL),
+      FORMAL = ifelse(ind & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 1, 1, FORMAL),
+      FORMAL = ifelse(ind & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 2, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_P3069 >= 4, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_P3069 <= 3, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & sin_neg & s_P3065 %in% c(2, 9) & s_P3066 == 9 & s_OFICIO >= 21, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 1 & s_P3067S2 >= ANIOS, 1, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 1 & s_P3067S2 < ANIOS, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 1, 1, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 3 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 3 & s_OFICIO >= 21, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 2, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_OFICIO >= 21, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_P3069 >= 4, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 1 & s_P3067S1 == 2 & s_P6775 == 9 & s_P3069 <= 3, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 == 1, 1, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 == 2, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 3 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 3 & s_OFICIO >= 21, 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 1 & s_P3068 %in% c(9, 3), 0, FORMAL),
+      FORMAL = ifelse(ind & con_neg & s_P3067 == 2 & s_P6775 == 2, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_P3069 >= 4, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 5 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_P3069 <= 3, 0, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_OFICIO >= 0 & s_OFICIO <= 20, 1, FORMAL),
+      FORMAL = ifelse(pos %in% 4 & con_neg & s_P3067 == 2 & s_P6775 == 9 & s_OFICIO >= 21, 0, FORMAL),
+      # Afiliación a salud y cotización a pensión de los asalariados
+      SALUD = 0,
+      SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6100 %in% c(1, 2) & s_P6110 %in% c(1, 2, 4), 1, SALUD),
+      SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6100 == 9 & s_P6450 == 2, 1, SALUD),
+      SALUD = ifelse(pos %in% c(1, 3, 7) & s_P6110 == 9 & s_P6450 == 2, 1, SALUD),
+      PENSION = 0,
+      PENSION = ifelse(pos %in% c(1, 3, 7) & s_P6920 == 3, 1, PENSION),
+      PENSION = ifelse(pos %in% c(1, 3, 7) & s_P6920 == 1 & s_P6930 %in% c(1, 2, 3) &
+                         s_P6940 %in% c(1, 3), 1, PENSION),
+      # Empleo informal: gobierno formal; cuenta propia y patrones según su
+      # unidad; asalariados con salud y pensión; ramas 84 y 99 formales
+      EI = 0,
+      EI = ifelse(pos %in% 2, 1, EI),
+      EI = ifelse(ind, FORMAL, EI),
+      EI = ifelse(pos %in% c(1, 2, 3, 7) & SALUD == 1 & PENSION == 1, 1, EI),
+      EI = ifelse(pos %in% c(1, 2, 3, 4, 5, 7) & rama_84_99, 1, EI),
+      EI = ifelse(ocupado == 1, EI, NA_real_)) |>
+    select(all_of(llave_mes), EI)
+}
+
+if (construir_desde_microdatos) {
+  seccion("2a. Informalidad según el DANE", {
+    EI   <- informalidad_dane(GEIH_completo)
+    GEIH <- select(GEIH_completo, all_of(variables_analisis))
+    rm(GEIH_completo)
+    write_parquet(GEIH, file.path(ruta, "outputs", "bases", "geih_panel_2022_2026.parquet"))
+    write_parquet(EI, file.path(ruta, "outputs", "bases", "geih_informalidad_2022_2026.parquet"))
+
+    # Las bases reconstruidas deben ser las mismas que trae datos/
+    comparar <- function(nueva, archivo) {
+      ruta_archivo <- file.path(carpeta_datos, archivo)
+      if (!file.exists(ruta_archivo)) return(message(archivo, ": no está en datos/ para comparar"))
+      igual <- isTRUE(all.equal(as.data.frame(nueva), as.data.frame(read_parquet(ruta_archivo)),
+                                check.attributes = FALSE))
+      message(archivo, if (igual) ": idéntica a la de datos/" else ": DIFERENTE de la de datos/")
+    }
+    comparar(GEIH, "geih_panel_2022_2026.parquet")
+    comparar(EI, "geih_informalidad_2022_2026.parquet")
+  })
+} else {
+  # Bases que producen las secciones 1 y 2, incluidas en datos/
+  GEIH <- read_parquet(file.path(carpeta_datos, "geih_panel_2022_2026.parquet"))
+  EI   <- read_parquet(file.path(carpeta_datos, "geih_informalidad_2022_2026.parquet"))
+}
+
+# 2b. Validación: tasas nacionales (todo el país, con FEX_C18) frente a las
+# cifras que publica el DANE. Las anuales usan los totales de los 12 meses
+seccion("2b. Validación contra las cifras oficiales del DANE", {
+  nacional <- GEIH |>
+    select(all_of(llave_mes), FEX_C18, PET, OCI, DSI) |>
+    left_join(EI, by = llave_mes, relationship = "one-to-one") |>
+    mutate(pet        = PET %in% 1,
+           ocupado    = OCI %in% "Ocupado",
+           desocupado = DSI %in% "Desocupado")
+
+  tasas <- function(datos) {
+    summarise(datos,
+              tgp               = 100 * sum(FEX_C18[ocupado | desocupado]) / sum(FEX_C18[pet]),
+              tasa_ocupacion    = 100 * sum(FEX_C18[ocupado]) / sum(FEX_C18[pet]),
+              tasa_desocupacion = 100 * sum(FEX_C18[desocupado]) /
+                                    sum(FEX_C18[ocupado | desocupado]),
+              tasa_informalidad = 100 * sum(FEX_C18[ocupado & EI %in% 0]) / sum(FEX_C18[ocupado]),
+              .groups = "drop")
+  }
+  mensual <- nacional |> group_by(ANIO, MES) |> tasas()
+  anual   <- nacional |> filter(ANIO <= 2025) |> group_by(ANIO) |> tasas() |>
+    mutate(MES = NA_real_)
+  guardar_tabla(mensual, "02_serie_nacional_mensual.csv")
+
+  # Cifras publicadas por el DANE: boletines de la GEIH (promedios anuales y
+  # agosto de 2026) y de informalidad (julio, agosto y noviembre de 2025)
+  oficiales <- tibble::tribble(
+    ~indicador,          ~ANIO, ~MES, ~dane,
+    "tasa_desocupacion",  2022,   NA,  11.2,
+    "tasa_desocupacion",  2023,   NA,  10.2,
+    "tasa_desocupacion",  2024,   NA,  10.2,
+    "tasa_desocupacion",  2025,   NA,   8.9,
+    "tasa_ocupacion",     2025,   NA,  58.6,
+    "tgp",                2025,   NA,  64.3,
+    "tasa_informalidad",  2025,    7,  54.8,
+    "tasa_informalidad",  2025,    8,  55.7,
+    "tasa_informalidad",  2025,   11,  55.4,
+    "tasa_desocupacion",  2026,    8,   9.4,
+    "tasa_ocupacion",     2026,    8,  57.4,
+    "tgp",                2026,    8,  63.3)
+
+  validacion <- bind_rows(anual, mensual) |>
+    pivot_longer(c(tgp, tasa_ocupacion, tasa_desocupacion, tasa_informalidad),
+                 names_to = "indicador", values_to = "geih") |>
+    inner_join(oficiales, by = c("indicador", "ANIO", "MES")) |>
+    mutate(diferencia = round(geih, 1) - dane) |>
+    arrange(indicador, ANIO, MES)
+  print(as.data.frame(validacion))
+  message("Diferencia máxima con el DANE (redondeando a un decimal): ",
+          max(abs(validacion$diferencia)), " puntos")
+  guardar_tabla(validacion, "02_validacion_dane.csv")
+  rm(nacional)
+})
 
 # Ponderación: toda estimación usa el factor de expansión FEX_C18. El análisis
-# empieza en enero de 2023 porque en 2022 ocho áreas no traen la variable AREA;
-# 2022 solo se cuenta en el flujo de los datos (sección 4)
-GEIH <- read_parquet(file.path(carpeta_datos, "geih_panel_2022_2026.parquet"))
-filas_panel <- nrow(GEIH)
-
-# Informalidad del DANE (EI: 1 formal, 0 informal). La llave identifica a una
-# persona en un mes, así que la unión es uno a uno
-EI <- read_parquet(file.path(carpeta_datos, "geih_informalidad_2022_2026.parquet")) |>
-  filter(ANIO >= 2023)
+# empieza en enero de 2023 porque en 2022 ocho áreas no traen la variable AREA
+filas_panel <- nrow(GEIH)            # para el flujo de los datos (sección 6)
 
 personas <- GEIH |>
   filter(ANIO >= 2023) |>
-  left_join(EI, by = c("DIRECTORIO", "SECUENCIA_P", "ORDEN", "ANIO", "MES"),
-            relationship = "one-to-one")
+  left_join(filter(EI, ANIO >= 2023), by = llave_mes, relationship = "one-to-one")
 rm(GEIH, EI)
 message("Personas desde enero de 2023: ", format(nrow(personas), big.mark = "."))
 
 
-#============== 1. ALZA NOMINAL Y REAL DEL SALARIO MÍNIMO ====================#
+#============== 3. ALZA NOMINAL Y REAL DEL SALARIO MÍNIMO ====================#
 
 # Cuánto subió el mínimo cada enero en pesos corrientes (alza nominal) y una
 # vez descontada la inflación (alza real), con el IPC total nacional del DANE
@@ -221,7 +590,7 @@ message("Personas desde enero de 2023: ", format(nrow(personas), big.mark = ".")
 #     año anterior, que es la ventana de comparación de la GEIH.
 # Produce outputs/tablas/alza_minimo_nominal_real.csv (tabla 1 del documento)
 
-seccion("1. Alza nominal y real del salario mínimo", {
+seccion("3. Alza nominal y real del salario mínimo", {
 
   # La fila 9 del anexo trae "Mes" y los años; las 12 filas siguientes son los
   # meses de enero a diciembre. Las filas posteriores son notas
@@ -276,7 +645,7 @@ seccion("1. Alza nominal y real del salario mínimo", {
 })
 
 
-#===================== 2. ESTADÍSTICAS DESCRIPTIVAS ==========================#
+#===================== 4. ESTADÍSTICAS DESCRIPTIVAS ==========================#
 
 # Tabla de ocupados, informalidad y peso del mínimo (nacional y 32 áreas,
 # enero-agosto de 2025 y 2026), serie mensual de la tasa de informalidad e
@@ -286,9 +655,9 @@ seccion("1. Alza nominal y real del salario mínimo", {
 #   - outputs/tablas/07_descriptivas_nacional_32_areas.csv
 #   - outputs/tablas/07_serie_informalidad_mensual.csv
 #   - outputs/figuras/07_tasa_informalidad_nacional_32_areas.png (figura 1)
-#   - outputs/figuras/07_histograma_ingreso_minimos.png (no va en el documento)
+#   - outputs/figuras/07_histograma_ingreso_minimos.png (figura 4, anexo)
 
-seccion("2. Estadísticas descriptivas", {
+seccion("4. Estadísticas descriptivas", {
 
   # Ocupados (OCI es NA para quien no está ocupado). Los NA del ingreso laboral
   # (INGLABO) no se imputan ni se cuentan como 0: las cifras de ingreso usan
@@ -402,7 +771,7 @@ seccion("2. Estadísticas descriptivas", {
 })
 
 
-#========= 3. INTENSIDAD DEL TRATAMIENTO POR ÁREA (2025) Y MAPAS =============#
+#========= 5. INTENSIDAD DEL TRATAMIENTO POR ÁREA (2025) Y MAPAS =============#
 
 # Dos medidas de cuánto pesaba el mínimo en cada área antes del alza (todo 2025),
 # entre los ocupados con ingreso laboral positivo y ponderadas con FEX_C18:
@@ -411,6 +780,7 @@ seccion("2. Estadísticas descriptivas", {
 #   - Índice de Kaitz (alternativa): mínimo de 2025 / mediana de INGLABO.
 # Guarda también la informalidad y los ocupados de 2025 por área. Produce:
 #   - outputs/tablas/08_intensidad_por_area.csv
+#   - outputs/tablas/08_ingreso_minimo_2025.csv (cifras del texto)
 #   - outputs/figuras/08_mapa_fraccion_afectada.png (figura 2)
 #   - outputs/figuras/08_mapa_kaitz.png (anexo)
 
@@ -501,7 +871,7 @@ mapa_areas <- function(datos, variable, titulo_leyenda, formato, nota, fuente,
 
 guardar_mapa <- function(grafico, nombre) guardar_figura(grafico, nombre, ancho = 13, alto = 12)
 
-seccion("3. Intensidad del tratamiento y mapas", {
+seccion("5. Intensidad del tratamiento y mapas", {
 
   ocupados_2025 <- personas |>
     filter(ANIO == 2025, !is.na(AREA), OCI %in% "Ocupado") |>
@@ -530,6 +900,21 @@ seccion("3. Intensidad del tratamiento y mapas", {
       round(cor(intensidad$fraccion_afectada, intensidad$kaitz), 2), "\n")
   guardar_tabla(intensidad, "08_intensidad_por_area.csv")
 
+  # Cómo se reporta el mínimo en las 32 áreas en 2025 (texto de la sección de
+  # datos): quien gana el mínimo lo reporta sin el auxilio de transporte
+  # ($200.000 en 2025, Decreto 1573 de 2024), así que los umbrales de la
+  # fracción afectada y el Kaitz usan el mínimo solo
+  con_ingreso_2025 <- filter(ocupados_2025, con_ingreso)
+  ingreso_minimo <- tibble(
+    pct_exactamente_minimo = 100 * weighted.mean(con_ingreso_2025$INGLABO == minimo_2025,
+                                                 con_ingreso_2025$FEX_C18),
+    pct_minimo_mas_auxilio = 100 * weighted.mean(con_ingreso_2025$INGLABO == minimo_2025 + 200000,
+                                                 con_ingreso_2025$FEX_C18),
+    ingreso_mas_frecuente  = con_ingreso_2025 |> count(INGLABO, wt = FEX_C18) |>
+                               slice_max(n, n = 1, with_ties = FALSE) |> pull(INGLABO))
+  print(ingreso_minimo)
+  guardar_tabla(ingreso_minimo, "08_ingreso_minimo_2025.csv")
+
   formato_pct   <- function(x) paste0(formatC(x, format = "f", digits = 1, decimal.mark = ","), " %")
   formato_kaitz <- function(x) formatC(x, format = "f", digits = 2, decimal.mark = ",")
   nota <- paste0("Ocupados con ingreso positivo, todo 2025. Cortes naturales de Jenks.\n",
@@ -541,11 +926,11 @@ seccion("3. Intensidad del tratamiento y mapas", {
   guardar_mapa(mapa_areas(intensidad, "kaitz", "Índice de\nKaitz", formato_kaitz, nota,
                           fuente_mapa),
                "08_mapa_kaitz.png")
-  rm(ocupados_2025)
+  rm(ocupados_2025, con_ingreso_2025)
 })
 
 
-#===================== 4. PANEL DE ÁREA Y MES ================================#
+#===================== 6. PANEL DE ÁREA Y MES ================================#
 
 # Pasa los microdatos de personas a un panel de área y mes (32 áreas x 44
 # meses, enero de 2023 a agosto de 2026), la base de los modelos. Para cada
@@ -560,12 +945,13 @@ seccion("3. Intensidad del tratamiento y mapas", {
 # (robustez). Produce:
 #   - outputs/tablas/09_panel_area_mes.csv
 #   - outputs/tablas/09_controles_pet_2025.csv
-#   - outputs/tablas/09_poblacion_por_area_2025.csv (anexo)
+#   - outputs/tablas/09_resumen_variables_modelo.csv (tabla 5, anexo)
+#   - outputs/tablas/09_poblacion_por_area_2025.csv (tabla 6, anexo)
 #   - outputs/tablas/09_flujo_datos.csv
 #   - outputs/tablas/09_panel_departamento_mes.csv
 #   - outputs/tablas/09_departamentos_2025.csv
 
-seccion("4. Panel de área y mes", {
+seccion("6. Panel de área y mes", {
 
   # Educación (P3042) agrupada para los controles, para no usar seis controles
   # con 32 áreas. La referencia es "básica o menos" (ninguno, preescolar,
@@ -619,7 +1005,7 @@ seccion("4. Panel de área y mes", {
   }
 
   # Intensidad y controles de 2025 por unidad. La fracción afectada y el Kaitz
-  # repiten la definición de la sección 3; los controles se calculan sobre la PET
+  # repiten la definición de la sección 5; los controles se calculan sobre la PET
   caracteristicas_2025 <- function(datos, unidad) {
     datos |>
       filter(ANIO == 2025) |>
@@ -656,7 +1042,7 @@ seccion("4. Panel de área y mes", {
             all(panel_area$formales > 0, panel_area$informales > 0))
   caract_area <- caracteristicas_2025(areas, "AREA")
 
-  # La sección 3 calcula la intensidad con la misma definición: deben coincidir
+  # La sección 5 calcula la intensidad con la misma definición: deben coincidir
   intensidad <- leer_tabla("08_intensidad_por_area.csv")
   control <- inner_join(caract_area, intensidad, by = "AREA", suffix = c("", "_08"))
   stopifnot(nrow(control) == 32,
@@ -667,6 +1053,29 @@ seccion("4. Panel de área y mes", {
                   select(AREA, fraccion_afectada, kaitz, informalidad_2025, edad_media_pet,
                          prop_hombres_pet, prop_media_pet, prop_superior_pet, ocupados_2025),
                 "09_controles_pet_2025.csv")
+
+  # Resumen de las variables del modelo (tabla 5, anexo): cada área cuenta una
+  # vez; las tasas mensuales usan las 1.408 celdas de área y mes
+  resumir <- function(x, variable, decimales = 1) {
+    q <- quantile(x, c(0, 0.25, 0.5, 0.75, 1))
+    tibble(variable, decimales, media = mean(x), desviacion = sd(x), minimo = q[[1]],
+           p25 = q[[2]], mediana = q[[3]], p75 = q[[4]], maximo = q[[5]])
+  }
+  resumen_modelo <- bind_rows(
+    resumir(caract_area$fraccion_afectada, "Fracción afectada, % de ocupados"),
+    resumir(caract_area$kaitz, "Índice de Kaitz", 2),
+    resumir(caract_area$informalidad_2025, "Informalidad, % de ocupados"),
+    resumir(panel_area$tasa_informalidad, "Informalidad mensual 2023-2026, %"),
+    resumir(panel_area$tasa_ocupacion, "Ocupación mensual, % de la PET"),
+    resumir(panel_area$tasa_formal_pet, "Empleo formal mensual, % de la PET"),
+    resumir(panel_area$tasa_informal_pet, "Empleo informal mensual, % de la PET"),
+    resumir(caract_area$prop_media_pet, "Educación media, % de la PET"),
+    resumir(caract_area$prop_superior_pet, "Educación superior, % de la PET"),
+    resumir(caract_area$edad_media_pet, "Edad media de la PET, años"),
+    resumir(caract_area$prop_hombres_pet, "Hombres, % de la PET"),
+    resumir(caract_area$ocupados_2025 / 1000, "Ocupados, miles", 0))
+  print(resumen_modelo, width = Inf)
+  guardar_tabla(resumen_modelo, "09_resumen_variables_modelo.csv")
 
   # Población por área: promedios mensuales de 2025
   poblacion_area <- caract_area |>
@@ -697,9 +1106,9 @@ seccion("4. Panel de área y mes", {
 })
 
 
-#============= 5. DIFERENCIAS EN DIFERENCIAS CON INTENSIDAD CONTINUA =========#
+#============= 7. DIFERENCIAS EN DIFERENCIAS CON INTENSIDAD CONTINUA =========#
 
-# Modelo, con el panel de área y mes de la sección 4:
+# Modelo, con el panel de área y mes de la sección 6:
 #   Y_ct = a_c + g_t + b * (FA_c x Post_t) + (Z_c,2025 x Post_t)'d + e_ct
 # FA_c es la fracción afectada de 2025, Post_t = 1 desde enero de 2026 y Z_c,2025
 # son los controles de la PET de 2025. Efectos fijos de área y de año-mes,
@@ -714,7 +1123,7 @@ seccion("4. Panel de área y mes", {
 #     anexo, 10_tendencias_fa_alta_baja.png, 10_estudio_eventos_mensual.png,
 #     10_contribuciones.png, 10_dispersion_fa_cambio.png y
 #     10_mapa_cambio_informalidad.png
-# Las tablas de la sección 4 se leen de outputs/tablas: así esta sección
+# Las tablas de la sección 6 se leen de outputs/tablas: así esta sección
 # puede volver a correrse sola si las anteriores ya se corrieron.
 
 controles <- c("informalidad_2025", "edad_media_pet", "prop_hombres_pet",
@@ -818,7 +1227,7 @@ estimar <- function(datos, y, intensidad = "fa_post", con_controles = FALSE,
          grupos        = g))
 }
 
-seccion("5a. Resultados principales (tres medidas, con wild bootstrap)", {
+seccion("7a. Resultados principales (tres medidas, con wild bootstrap)", {
 
   set.seed(2026)
   principales <- list()
@@ -849,7 +1258,7 @@ seccion("5a. Resultados principales (tres medidas, con wild bootstrap)", {
                       (chequeo$tasa_formal_pet + chequeo$tasa_informal_pet)) < 1e-8))
 })
 
-seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área", {
+seccion("7b. Tendencias, estudio de eventos, contribuciones y cambio por área", {
 
   # Tendencias: áreas por encima y por debajo de la mediana de la fracción
   # afectada. La tasa de cada grupo sale de los totales ponderados
@@ -868,7 +1277,8 @@ seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área",
     geom_point(size = 0.8) +
     scale_color_manual(values = c("Fracción afectada alta" = "#d62728",
                                   "Fracción afectada baja" = "#1f77b4")) +
-    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y") +
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y",
+                 limits = as.Date(c("2023-01-01", "2026-08-01")), expand = expansion(mult = 0.01)) +
     scale_y_continuous(labels = label_number(suffix = " %", decimal.mark = ",")) +
     labs(x = NULL, y = "Tasa de informalidad", color = NULL,
          caption = paste0(fuente, "\nCada grupo reúne 16 áreas (corte en la mediana de la fracción ",
@@ -918,12 +1328,14 @@ seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área",
   g_ev_trim <- grafico_eventos(ev_trim, periodo,
                                paste0(nota_eventos, "Referencia: cuarto trimestre de 2025. ",
                                       "El tercer trimestre de 2026 solo tiene julio y agosto.")) +
-    theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7))
+    scale_x_discrete(labels = function(x) sub("^(\\d{4})T(\\d)$", "T\\2\n\\1", x)) +
+    theme(axis.text.x = element_text(size = 7))
   guardar_figura(g_ev_trim, "10_estudio_eventos_trimestral.png")
 
   g_ev_mes <- grafico_eventos(mutate(ev_mes, fecha = as.Date(paste0(periodo, "-01"))), fecha,
                               paste0(nota_eventos, "Referencia: noviembre de 2025.")) +
-    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y")
+    scale_x_date(date_breaks = "6 months", date_labels = "%b\n%Y",
+                 limits = as.Date(c("2023-01-01", "2026-08-01")), expand = expansion(mult = 0.01))
   guardar_figura(g_ev_mes, "10_estudio_eventos_mensual.png")
 
   # Contribuciones de formales e informales (descomposición, con controles)
@@ -950,7 +1362,7 @@ seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área",
 
   # Cambio de la informalidad por área: enero-agosto de 2026 frente a
   # enero-agosto de 2025, con los totales del periodo. Sirve para la
-  # dispersión, el mapa del cambio y el modelo colapsado (sección 5c)
+  # dispersión, el mapa del cambio y el modelo colapsado (sección 7c)
   colapsado <- panel |>
     filter(ANIO %in% c(2025, 2026), MES <= 8) |>
     group_by(AREA, ANIO) |>
@@ -982,7 +1394,7 @@ seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área",
     tema
   guardar_figura(g_dispersion, "10_dispersion_fa_cambio.png", alto = 10)
 
-  # Mapa del cambio, con el formato de los mapas de la sección 3. Cortes fijos
+  # Mapa del cambio, con el formato de los mapas de la sección 5. Cortes fijos
   # y simétricos alrededor de cero: rojo donde la informalidad subió y azul
   # donde bajó. Con signo, y sin "-0,0" ni "+0,0" para lo que redondea a cero
   formato_pp <- function(x) {
@@ -999,7 +1411,7 @@ seccion("5b. Tendencias, estudio de eventos, contribuciones y cambio por área",
   guardar_mapa(g_mapa_cambio, "10_mapa_cambio_informalidad.png")
 })
 
-seccion("5c. Placebos y sensibilidades", {
+seccion("7c. Placebos y sensibilidades", {
 
   # Placebo: se finge que el alza fue en enero de 2024 o de 2025. Se usan los
   # meses antes del año placebo y enero-agosto de ese año, igual que en 2026

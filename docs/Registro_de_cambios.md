@@ -4,6 +4,51 @@ Aquí se anota qué se cambió en los archivos de documentación, cuándo y por 
 
 ---
 
+## 30 de noviembre de 2026 · `replicacion.R` con todo el tratamiento de los datos
+
+**Por qué.** El documento citaba scripts que no se entregan ("script 02", "Script 10") y `replicacion.R` empezaba en las bases ya procesadas, así que la unión de los módulos y el algoritmo de informalidad no estaban en lo entregado. Lo que se evalúa es todo el tratamiento de los datos.
+
+**Qué se hizo.**
+
+- **`entregables/replicacion.R`** pasa a siete secciones: 1 = script 01 (importación y apilamiento, con sus verificaciones), 2 = script 02 (informalidad del DANE) más una validación contra las cifras oficiales, 3 = 06, 4 = 07, 5 = 08, 6 = 09 y 7 = 10.
+  - Parámetro `construir_desde_microdatos`. Con `FALSE` (por defecto, la replicación) no corre las secciones 1 y 2 y usa las bases de `datos/`, que son su resultado; los microdatos pesan 360 MB. Con `TRUE` las rehace desde `carpeta_microdatos` (CSV como los publica el DANE, o parquet), las guarda en `outputs/bases/` y comprueba que sean idénticas a las de `datos/`.
+  - La validación (sección 2b) corre siempre y guarda `02_validacion_dane.csv` y `02_serie_nacional_mensual.csv`. Solo existe en `replicacion.R`, porque el script 02 no se modifica.
+  - Encabezado: 56 meses (decía 60); el histograma ya figura como la figura 4 del anexo.
+- **Cifras que no salían de ningún código:**
+  - el 10 % que reporta exactamente el mínimo, el 1,2 % que reporta el mínimo más el auxilio y el ingreso más frecuente de 2025 salen ahora de `08_ingreso_minimo_2025.csv` (script 08 y sección 5);
+  - la tabla de variables del modelo (anexo A2) sale de `09_resumen_variables_modelo.csv` (script 09 y sección 6) y no de un cálculo dentro del `.qmd`. Da los mismos valores.
+- **Documento:** las notas y el texto citan secciones de `replicacion.R` y no números de scripts. "Código y replicación" explica qué contiene el script y las dos formas de correrlo; ya no dice que reproduce "todas las tablas", sino las figuras y las tablas de las que salen las cifras. El cuerpo sigue en 5 páginas.
+- `scripts/README_scripts.md`, `outputs/README_outputs.md` y el encabezado del script 11 describen lo anterior.
+
+**Verificación.**
+
+- Por defecto (`FALSE`), desde `entregables/`: termina sin errores. Las 16 tablas que ya existían y los dos CSV nuevos son idénticos byte a byte a los de `outputs/`; las figuras también, salvo los dos mapas del 08, en los que solo cambia el suavizado del recuadro de San Andrés (como en la verificación anterior).
+- Desde los microdatos (`TRUE`, con `carpeta_microdatos` apuntando a `data/raw/`, en una copia fuera del repositorio): los 56 meses pasan las verificaciones de la unión, el panel y la informalidad reconstruidos son idénticos a los de `datos/` y las 18 tablas son idénticas a las de la corrida por defecto. Tarda 9,5 minutos (2,5 de la sección 1).
+- Validación contra el DANE: las 12 cifras oficiales (desocupación 2022-2025 y de agosto de 2026, ocupación y participación de 2025 y de agosto de 2026, informalidad de julio, agosto y noviembre de 2025) coinciden al redondear a un decimal.
+- Los scripts 08 y 09 del repositorio se volvieron a correr: generan los dos CSV nuevos y el resto de `outputs/` no cambia.
+
+---
+
+## 30 de noviembre de 2026 · Correcciones de precisión en el texto del documento
+
+Una revisión del documento contra las tablas de `outputs/` encontró frases que no coincidían con los resultados. Solo cambió `docs/Entrega_final.qmd` (y el PDF renderizado); ningún script ni cifra.
+
+| Dónde | Decía | Dice ahora | Por qué |
+| --- | --- | --- | --- |
+| Resultados, validación | Después del alza ningún coeficiente es significativo, "y lo mismo se ve mes a mes" | Mes a mes son significativos enero y agosto de 2026, pero también 6 meses previos al alza (el 6 se calcula en el `.qmd` desde `10_estudio_eventos.csv`) | Enero (−2,30) y agosto de 2026 (−3,54) tienen intervalos que no cruzan el cero |
+| Introducción | Alza real "la mayor de la década (Tabla 1)" | "cuatro veces la de 2025" | La Tabla 1 solo cubre 2023-2026; 17,0 % frente a 4,1 % |
+| Metodología y nota de la Tabla 2 | Efectos fijos "de mes" | "de año-mes" | El modelo usa un efecto por cada uno de los 44 meses (`fecha`), no por mes calendario |
+| Resultados y conclusiones | Descarta aumentos mayores a "1,0" / "un punto" | 1,03 | Es el límite superior del intervalo |
+| Resultados | −1,5 (con controles), 1,4 (empleo informal), −1,3 (placebo 2025) | −1,55, 1,45 y −1,35 | Las tablas muestran dos decimales y el redondeo a uno no parecía coincidir |
+| Robustez | "Con el Kaitz el efecto es negativo y significativo" | "Con el Kaitz sin controles…" | Con controles da −0,31 y p = 0,32 |
+| Conclusiones | Diferencias "a finales de 2024" | "a fines de 2024 e inicios de 2025" | Los coeficientes significativos son 2024T4 y 2025T1 |
+
+Para que el cuerpo siguiera en 5 páginas se acortaron las frases nuevas, la del Kaitz y la de la negociación de 2027.
+
+**Pendiente.** `entregables/Entrega_final.pdf` sigue siendo la versión del 29 de noviembre: hay que copiar el PDF actual cuando se arme la entrega.
+
+---
+
 ## 30 de noviembre de 2026 · Ajustes del documento a la rúbrica del trabajo final
 
 Se calificó el documento con la rúbrica del enunciado: 4,28 sin la Shiny App. Se corrigió lo que bajaba la nota en cada criterio.

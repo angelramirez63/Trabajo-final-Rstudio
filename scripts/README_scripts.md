@@ -58,10 +58,12 @@ Para las rutas se usa `here`. Los modelos usan `fixest` (diferencias en diferenc
 Es lo único que se entrega: `replicacion.R`, `Entrega_final.pdf`, `datos/` y, más adelante, la Shiny App.
 
 - **`replicacion.R`**: el script autocontenido.
-  - Junta en un solo archivo el código de los scripts 06 a 10 y de `funciones_mapa.R`.
+  - Junta en un solo archivo, en siete secciones, el código de los scripts 01, 02 y 06 a 10 y de `funciones_mapa.R`: sección 1 = 01 (importación y apilamiento), 2 = 02 (informalidad del DANE y validación contra las cifras oficiales), 3 = 06, 4 = 07, 5 = 08, 6 = 09 y 7 = 10. El documento cita estas secciones, no los números de los scripts, que no se entregan.
+  - Con `construir_desde_microdatos <- FALSE` (por defecto) no corre las secciones 1 y 2 y parte de las bases que ellas producen, incluidas en `datos/`. Con `TRUE` las rehace desde los microdatos (`carpeta_microdatos`, por defecto `datos/microdatos/<año>/<mes>/`, en CSV o parquet), las guarda en `outputs/bases/` y comprueba que sean idénticas a las de `datos/`.
+  - La validación contra el DANE (`02_validacion_dane.csv`) corre siempre y solo existe en `replicacion.R`: el script 02 no se modifica.
   - Lee los datos de `entregables/datos/`, sin `here` y sin el repositorio, y crea `outputs/` con las tablas, figuras y modelos.
   - No genera el PDF, porque el `.qmd` no se entrega.
-  - **Si cambia alguno de los scripts 06 a 10, hay que llevar el cambio a `replicacion.R`** y volver a correr el 11.
+  - **Si cambia alguno de los scripts 01, 02 o 06 a 10, hay que llevar el cambio a `replicacion.R`** y volver a correr el 11.
 
 ## Notas
 

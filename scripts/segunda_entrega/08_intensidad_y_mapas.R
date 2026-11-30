@@ -17,6 +17,7 @@
 # por área, que usan los modelos (control y peso).
 # Produce:
 #   - outputs/tablas/08_intensidad_por_area.csv
+#   - outputs/tablas/08_ingreso_minimo_2025.csv
 #   - outputs/figuras/08_mapa_fraccion_afectada.png
 #   - outputs/figuras/08_mapa_kaitz.png
 # Debe correrse después del script 02.
@@ -108,6 +109,23 @@ cat("Correlación fracción afectada - Kaitz:",
     round(cor(intensidad$fraccion_afectada, intensidad$kaitz), 2), "\n")
 
 write.csv(intensidad, file.path(ruta, "outputs", "tablas", "08_intensidad_por_area.csv"),
+          row.names = FALSE)
+
+#============== CÓMO SE REPORTA EL MÍNIMO EN 2025 (32 ÁREAS) =================#
+
+# Cifras del texto de la sección de datos: quien gana el mínimo lo reporta sin
+# el auxilio de transporte ($200.000 en 2025, Decreto 1573 de 2024), así que
+# los umbrales de la fracción afectada y el Kaitz usan el mínimo solo
+con_ingreso_2025 <- filter(ocupados, con_ingreso)
+ingreso_minimo <- tibble::tibble(
+  pct_exactamente_minimo = 100 * weighted.mean(con_ingreso_2025$INGLABO == minimo_2025,
+                                               con_ingreso_2025$FEX_C18),
+  pct_minimo_mas_auxilio = 100 * weighted.mean(con_ingreso_2025$INGLABO == minimo_2025 + 200000,
+                                               con_ingreso_2025$FEX_C18),
+  ingreso_mas_frecuente  = con_ingreso_2025 |> count(INGLABO, wt = FEX_C18) |>
+                             slice_max(n, n = 1, with_ties = FALSE) |> pull(INGLABO))
+print(ingreso_minimo)
+write.csv(ingreso_minimo, file.path(ruta, "outputs", "tablas", "08_ingreso_minimo_2025.csv"),
           row.names = FALSE)
 
 #================================ MAPAS ======================================#

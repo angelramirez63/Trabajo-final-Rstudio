@@ -20,6 +20,7 @@
 # Produce:
 #   - outputs/tablas/09_panel_area_mes.csv
 #   - outputs/tablas/09_controles_pet_2025.csv
+#   - outputs/tablas/09_resumen_variables_modelo.csv
 #   - outputs/tablas/09_poblacion_por_area_2025.csv
 #   - outputs/tablas/09_flujo_datos.csv
 #   - outputs/tablas/09_panel_departamento_mes.csv
@@ -182,6 +183,29 @@ guardar(caract_area |>
           select(AREA, fraccion_afectada, kaitz, informalidad_2025, edad_media_pet,
                  prop_hombres_pet, prop_media_pet, prop_superior_pet, ocupados_2025),
         "09_controles_pet_2025.csv")
+
+# Resumen de las variables del modelo (tabla del anexo): cada área cuenta una
+# vez; las tasas mensuales usan las 1.408 celdas de área y mes
+resumir <- function(x, variable, decimales = 1) {
+  q <- quantile(x, c(0, 0.25, 0.5, 0.75, 1))
+  tibble::tibble(variable, decimales, media = mean(x), desviacion = sd(x), minimo = q[[1]],
+                 p25 = q[[2]], mediana = q[[3]], p75 = q[[4]], maximo = q[[5]])
+}
+resumen_modelo <- bind_rows(
+  resumir(caract_area$fraccion_afectada, "Fracción afectada, % de ocupados"),
+  resumir(caract_area$kaitz, "Índice de Kaitz", 2),
+  resumir(caract_area$informalidad_2025, "Informalidad, % de ocupados"),
+  resumir(panel_area$tasa_informalidad, "Informalidad mensual 2023-2026, %"),
+  resumir(panel_area$tasa_ocupacion, "Ocupación mensual, % de la PET"),
+  resumir(panel_area$tasa_formal_pet, "Empleo formal mensual, % de la PET"),
+  resumir(panel_area$tasa_informal_pet, "Empleo informal mensual, % de la PET"),
+  resumir(caract_area$prop_media_pet, "Educación media, % de la PET"),
+  resumir(caract_area$prop_superior_pet, "Educación superior, % de la PET"),
+  resumir(caract_area$edad_media_pet, "Edad media de la PET, años"),
+  resumir(caract_area$prop_hombres_pet, "Hombres, % de la PET"),
+  resumir(caract_area$ocupados_2025 / 1000, "Ocupados, miles", 0))
+print(resumen_modelo, width = Inf)
+guardar(resumen_modelo, "09_resumen_variables_modelo.csv")
 
 # Tabla de población por área (E6): promedios mensuales de 2025
 poblacion_area <- caract_area |>
