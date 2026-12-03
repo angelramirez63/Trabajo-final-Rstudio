@@ -48,10 +48,14 @@ Trabajo-final-Rstudio
 | Deflactación con IPC (script 03) | Ya no es necesaria: el ingreso dejó de ser un resultado |
 | Alza nominal y real del mínimo (script 06) | Listo |
 | Gráficos y estadísticas descriptivas (script 04) | Listo (primera entrega) |
-| Fracción afectada, índice de Kaitz y diferencias en diferencias | Pendiente |
-| Shiny App | Pendiente |
-| Documento final (máx. 5 páginas) | Pendiente |
-| Presentación (15 min según la rúbrica de presentaciones) | Enviada (v3 en `docs/`); se presenta el 18 de noviembre de 2026 |
+| Presentación (15 min según la rúbrica de presentaciones) | Presentada el 18 de noviembre de 2026 (v3 en `docs/`) |
+| Estadísticas descriptivas de la entrega final (script 07) | Listo |
+| Fracción afectada, índice de Kaitz y mapas (script 08) | Listo |
+| Panel de área y mes (script 09) y diferencias en diferencias (script 10) | Listo |
+| Shiny App (script 12) | Lista; también es la sección 8 de `entregables/replicacion.R` |
+| Documento final (máx. 5 páginas) | Listo: `docs/Entrega_final.qmd`, cuerpo en 5 páginas y anexos A1 a A9 |
+| Script de replicación autocontenido (`entregables/replicacion.R`) | Listo; corre completo desde los microdatos en unos 9 minutos |
+| Carpeta de entregables y `entregables_G8.zip` (script 11) | Listo; el PDF y el zip no se versionan: se generan con `00_replicacion.R` |
 
 ## Cómo reproducir
 
