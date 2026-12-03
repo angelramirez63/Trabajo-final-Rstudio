@@ -4,10 +4,12 @@ Scripts del procesamiento y análisis de la GEIH (enero de 2022 a agosto de 2026
 
 ## Replicación: `00_replicacion.R`
 
-Es **el script que se entrega para replicar** el trabajo. Corre en orden todos los scripts que producen la entrega final, cada uno en su propio entorno, y al final genera `docs/Entrega_final.pdf` con Quarto. Tiene dos interruptores:
+Corre en orden todos los scripts que producen la entrega final, cada uno en su propio entorno, genera `docs/Entrega_final.pdf` con Quarto y al final abre la Shiny App. Lo que se entrega no es este script sino `entregables/replicacion.R` (ver abajo). Tiene cuatro interruptores:
 
 - `construir_panel`: con `TRUE` reconstruye el panel desde los microdatos (scripts 01 y 02), que es lo más lento. Con `FALSE` usa las bases ya guardadas en `data/procesada/`.
 - `generar_documento`: con `TRUE` genera el PDF. Requiere Quarto y TinyTeX.
+- `armar_entregables`: con `TRUE` corre el 11, que llena `entregables/` y arma el zip.
+- `abrir_app`: con `TRUE` abre la Shiny App (script 12) al final, solo en una sesión interactiva como RStudio.
 
 También revisa al inicio que estén instalados los paquetes necesarios. **Cada script nuevo de `segunda_entrega/` se agrega a `00_replicacion.R`**, en su orden. Los scripts 04 y 05 no entran porque solo reproducen la primera entrega.
 
@@ -17,13 +19,13 @@ También revisa al inicio que estén instalados los paquetes necesarios. **Cada 
 | --- | --- | --- |
 | (raíz) | 00 | Script de replicación de la entrega final |
 | `primera_entrega/` | 01, 02, 04, 05, 06 | Construcción del panel y de la informalidad (01 y 02), figuras y cifras de la primera entrega y de la presentación (04 y 05) y alza real del mínimo (06). **No se modifican**: reproducen lo que ya se entregó |
-| `segunda_entrega/` | 07 en adelante | Entrega final: descriptivas ajustadas, fracción afectada, modelos y mapas |
+| `segunda_entrega/` | 07 en adelante | Entrega final: descriptivas ajustadas, fracción afectada, modelos, mapas, entregables y Shiny App |
 
 Los scripts de la segunda entrega usan las bases que construyen el 01 y el 02, así que estos se corren primero. Si la entrega final necesita algo nuevo de los microdatos (por ejemplo, totales por área y mes o los controles de la PET de 2025), se hace en un script nuevo de `segunda_entrega/`, no editando el 02.
 
 ## Paquetes
 
-`dplyr`, `readr`, `tidyr`, `ggplot2`, `openxlsx`, `readxl`, `arrow`, `stringr`, `scales`, `here`
+`dplyr`, `readr`, `tidyr`, `ggplot2`, `openxlsx`, `readxl`, `arrow`, `scales`, `ggrepel`, `sf`, `BAMMtools`, `fixest`, `here`, y para la Shiny App `shiny`, `shinydashboard`, `plotly` y `DT` (los de la clase 9).
 
 Para las rutas se usa `here`. Los modelos usan `fixest` (diferencias en diferencias, estudio de eventos y *wild cluster bootstrap* programado a mano).
 
@@ -45,21 +47,23 @@ Para las rutas se usa `here`. Los modelos usan `fixest` (diferencias en diferenc
 9. **`09_panel_area_mes.R`**: pasa los microdatos a un panel de área y mes (32 × 44 = 1.408 celdas). Para cada celda suma con `FEX_C18` la población, la PET, los formales, los informales y los desocupados, cuenta los encuestados y calcula las tres medidas del resultado (tasa de informalidad; ln(I/F), ln F y ln I; tasas formal, informal y de ocupación sobre la PET). Guarda los controles de la PET de 2025 por área (educación media y superior, edad media, proporción de hombres e informalidad), la tabla de población por área (comentario E6), los conteos del flujo de los datos (E4) y lo mismo por departamento (robustez). Verifica que la fracción afectada coincida con la del 08. El script 02 no se modifica. Debe correrse después de los scripts 02 y 08.
 10. **`10_modelos_did.R`**: diferencias en diferencias con intensidad continua (`fixest`): efectos fijos de área y de mes, ponderado por los ocupados de 2025, errores agrupados por área. Estima las tres medidas con y sin controles, con p-valores de *wild cluster bootstrap* (999 repeticiones, pesos de Rademacher, nula impuesta) y el efecto mínimo detectable. Hace la gráfica de tendencias, el estudio de eventos por trimestre y por mes, los placebos de 2024 y 2025 y las sensibilidades (Kaitz, sin ponderar, colapsado, departamentos y microdatos), la gráfica de contribuciones, la dispersión de la fracción afectada contra el cambio y el mapa del cambio. Tarda unos 6 minutos. Debe correrse después de los scripts 08 y 09.
 11. **`11_armar_entregables.R`**: arma lo que se entrega sin el repositorio. Es opcional en `00_replicacion.R` (`armar_entregables <- TRUE`).
-    - Llena la carpeta `entregables/`. La comprime en `entregables_G8.zip` solo con `crear_zip <- TRUE`, que se activa cuando esté la Shiny App.
+    - Llena la carpeta `entregables/` y la comprime en `entregables_G8.zip` (`crear_zip <- TRUE`).
     - Copia `docs/Entrega_final.pdf`. Los datos no se entregan.
     - Debe correrse después de generar el PDF.
+12. **`12_shiny_app.R`**: la Shiny App. Lee solo las tablas y figuras de `outputs/` (scripts 06 a 10), así que se abre sin volver a correr los modelos. Cinco pestañas: la historia (alza, informalidad mensual y resultado principal), por ciudad (fracción afectada, Kaitz, informalidad, cambio y mapa de cada área), resultado (tabla 2 con y sin controles), ¿es creíble? (tendencias, estudio de eventos, placebos y robustez) y datos y método. Usa `shinydashboard`, `plotly` y `DT`, como la clase 9. Es la misma app de la sección 8 de `replicacion.R`. Va al final de `00_replicacion.R` porque deja la sesión ocupada hasta que se cierra.
 
 ### `entregables/`
 
-Es lo único que se entrega: `replicacion.R`, `Entrega_final.pdf` y, más adelante, la Shiny App. Los datos no se incluyen (los microdatos pesan 360 MB).
+Es lo único que se entrega: `replicacion.R` (que incluye la Shiny App) y `Entrega_final.pdf`. Los datos no se incluyen (los microdatos pesan 360 MB).
 
 - **`replicacion.R`**: el script autocontenido.
-  - Junta en un solo archivo, en siete secciones, el código de los scripts 01, 02 y 06 a 10 y de `funciones_mapa.R`: sección 1 = 01 (importación y apilamiento), 2 = 02 (informalidad del DANE y validación contra las cifras oficiales), 3 = 06, 4 = 07, 5 = 08, 6 = 09 y 7 = 10. El documento cita estas secciones, no los números de los scripts, que no se entregan.
+  - Junta en un solo archivo, en ocho secciones, el código de los scripts 01, 02, 06 a 10 y 12 y de `funciones_mapa.R`: sección 1 = 01 (importación y apilamiento), 2 = 02 (informalidad del DANE y validación contra las cifras oficiales), 3 = 06, 4 = 07, 5 = 08, 6 = 09, 7 = 10 y 8 = 12 (Shiny App). El documento cita estas secciones, no los números de los scripts, que no se entregan.
+  - La sección 8 abre la app al final si `abrir_app <- TRUE` (parámetro del inicio) y la sesión es interactiva. También se puede abrir sola, sin repetir los modelos: se corren la sección 0 (parámetros y paquetes) y la 8 cuando `entregables/outputs/` ya existe.
   - Tiene una sola forma de correrse: parte siempre de los microdatos. Con `here()` lee `data/raw/<año>/<mes>/` (los cuatro módulos de la GEIH, en parquet o CSV), `data/raw/shapefiles/` y `data/externos/` (IPC). El encabezado describe esa organización, porque los datos no se entregan.
   - La validación contra el DANE (`02_validacion_dane.csv`) solo existe en `replicacion.R`: el script 02 no se modifica.
   - Crea `entregables/outputs/` (en `.gitignore`) con las dos bases de las secciones 1 y 2, las tablas, las figuras y los modelos. Tarda unos 9 minutos.
   - No genera el PDF, porque el `.qmd` no se entrega.
-  - **Si cambia alguno de los scripts 01, 02 o 06 a 10, hay que llevar el cambio a `replicacion.R`** y volver a correr el 11.
+  - **Si cambia alguno de los scripts 01, 02, 06 a 10 o 12, hay que llevar el cambio a `replicacion.R`** y volver a correr el 11.
 
 ## Notas
 

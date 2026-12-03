@@ -2,13 +2,15 @@
 
 # Trabajo final - Script de replicación de la entrega final #
 
-# Angel David Ramirez Torres - 202112704
-# Juan Mario Marengo Orozco - 200615120
-# Aldemar Figueroa - 202021091
+# Alejandra Zakzuk
+# David Grijalba
+# Angel Ramírez
+# Aldemar Figueroa
+# Juan Marengo
 
 # Este es el script que se entrega para replicar el trabajo. Corre, en orden,
 # todos los scripts que producen las bases, tablas y figuras de la entrega
-# final, y al final genera el documento en PDF.
+# final, genera el documento en PDF y abre la Shiny App.
 #
 # Cómo usarlo:
 #   1. Abrir el proyecto (o cualquier carpeta dentro del repositorio).
@@ -32,9 +34,13 @@ construir_panel <- FALSE
 # Generar el documento final en PDF (requiere Quarto y TinyTeX)
 generar_documento <- TRUE
 
-# Llenar la carpeta entregables/ (datos y PDF) y comprimirla
-# en entregables_G8.zip (solo cuando esté la Shiny App; ver crear_zip en el 11)
+# Llenar la carpeta entregables/ (replicacion.R y PDF) y comprimirla en
+# entregables_G8.zip (ver crear_zip en el 11)
 armar_entregables <- FALSE
+
+# Abrir la Shiny App al final (script 12). Solo se abre en una sesión
+# interactiva, por ejemplo al correr este script en RStudio
+abrir_app <- TRUE
 
 #========================= PAQUETES NECESARIOS ===============================#
 
@@ -42,7 +48,8 @@ armar_entregables <- FALSE
 # parquet de la GEIH), here (rutas), readr, readxl y openxlsx (lectura de
 # archivos), y knitr y rmarkdown (los usa Quarto para el documento)
 paquetes <- c("dplyr", "tidyr", "ggplot2", "scales", "ggrepel", "sf", "BAMMtools", "fixest", "arrow", "here",
-              "readr", "readxl", "openxlsx", "knitr", "rmarkdown")
+              "readr", "readxl", "openxlsx", "knitr", "rmarkdown",
+              "shiny", "shinydashboard", "plotly", "DT")   # los cuatro últimos, para la Shiny App
 
 faltantes <- paquetes[!vapply(paquetes, requireNamespace, logical(1), quietly = TRUE)]
 if (length(faltantes) > 0) {
@@ -123,5 +130,12 @@ if (generar_documento) {
 if (armar_entregables) correr("segunda_entrega/11_armar_entregables.R")
 
 message("\nReplicación terminada. Resultados en outputs/ y docs/Entrega_final.pdf")
+
+#============================= 5. SHINY APP ==================================#
+
+# 12: app que resume la historia, los resultados y las pruebas, con las tablas
+#     y figuras de outputs/. Va al final porque deja la sesión ocupada hasta
+#     que se cierra (botón Stop o Esc en RStudio)
+if (abrir_app && interactive()) correr("segunda_entrega/12_shiny_app.R")
 
 #===============================================================================
