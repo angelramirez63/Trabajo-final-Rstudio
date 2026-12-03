@@ -258,7 +258,7 @@ Hay cuatro límites: el efecto es relativo y no identifica el efecto total del a
 
 # Código y replicación {.unnumbered}
 
-`replicacion.R` contiene todo el tratamiento de los datos, de la unión de los módulos de la GEIH (sección\ 1) a los modelos (7), y genera con semilla fija, en unos nueve minutos, todas las figuras y las tablas de las que salen las cifras. Los microdatos pesan 360 MB y no se incluyen en la entrega; el encabezado del script indica cómo se organizan las carpetas de datos.
+`replicacion.R` contiene todo el tratamiento de los datos, de la unión de los módulos de la GEIH (sección\ 1) a la Shiny App (8), y genera con semilla fija, en unos nueve minutos, todas las figuras y las tablas de las que salen las cifras. Los microdatos pesan 360 MB y no se incluyen en la entrega; el encabezado del script indica cómo se organizan las carpetas de datos. La sección 8 contiene la Shiny App, que resume la historia, los resultados y las pruebas de robustez por ciudad; se abre al terminar el script o, si ya existen los resultados, corriendo solo las secciones 0 y 8 (capturas en el anexo A9).
 
 # Referencias {.unnumbered}
 
@@ -445,3 +445,12 @@ tribble(
 ) |>
   kable()
 ```
+
+
+\newpage
+
+## A9. Shiny App {.unnumbered}
+
+![Shiny App, pestaña "La historia": el alza, la informalidad mensual y la respuesta corta](../outputs/figuras/12_app_la_historia.png){#fig-app-historia width=75% fig-pos="H"}
+
+![Shiny App, pestaña "Por ciudad": intensidad, informalidad y cambio de cada área (Bogotá seleccionada)](../outputs/figuras/12_app_por_ciudad.png){#fig-app-ciudad width=75% fig-pos="H"}
